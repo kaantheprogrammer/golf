@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12372a">
+<title>Golf – Saha</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/watch.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/addons/" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="Golf sahası"></canvas>
+<p id="banner" role="status" hidden></p>
+
+<div id="hud" hidden>
+  <header id="holeBox">
+    <b id="holeNo" class="num"></b>
+    <div><strong id="holeName" class="wide"></strong><span id="holePar"></span></div>
+    <div class="wind"><svg id="windArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 9h-4v11h-4V11H6Z"/></svg><span id="wind" class="num"></span></div>
+  </header>
+
+  <table id="board" class="tight"><tbody></tbody></table>
+
+  <canvas id="map" aria-hidden="true"></canvas>
+
+  <div id="now">
+    <div class="who"><i></i><b id="nowName" class="wide"></b><span id="nowStroke"></span></div>
+    <dl>
+      <div><dt id="l1"></dt><dd id="v1" class="num"></dd></div>
+      <div><dt id="l2"></dt><dd id="v2"></dd></div>
+      <div><dt id="l3"></dt><dd id="v3"></dd></div>
+    </dl>
+    <div class="meter" id="meter"><i></i><i></i></div>
+  </div>
+
+  <p id="toast" aria-live="polite"><b class="wide"></b><span></span></p>
+</div>
+
+<main id="lobby" hidden>
+  <div class="card">
+    <h1>Telefonunla katıl</h1>
+    <div class="scan">
+      <img id="qr" alt="Oyuna katılma QR kodu" width="260" height="260">
+      <ol>
+        <li id="wifiStep">Telefonu bu bilgisayarla aynı Wi-Fi ağına bağla.</li>
+        <li>Kodu kameranla okut.</li>
+        <li id="certStep">Tarayıcı güvenlik uyarısı verirse <b>Gelişmiş</b>, sonra <b>siteye ilerle</b> de. Bağlantı ağından dışarı çıkmaz.</li>
+      </ol>
+    </div>
+    <p class="alt">Elle girmek için <b id="playUrl"></b> adresini aç, oda kodu <b id="code" class="codeword"></b></p>
+  </div>
+  <div class="card people">
+    <h2>Oyuncular</h2>
+    <ul id="players"></ul>
+    <button class="btn main" id="start" disabled>Oyunu başlat</button>
+  </div>
+</main>
+
+<div id="scorecard" hidden>
+  <h1 id="cardTitle"></h1>
+  <table><thead></thead><tbody></tbody></table>
+  <button class="btn main" id="cardNext"></button>
+</div>
+
+<nav id="tools">
+  <button id="btnCode" title="Katılma kodunu göster">Kod</button>
+  <button id="btnSkip" title="Sıradaki oyuncuyu atla" hidden>Sırayı geç</button>
+  <button id="btnSound">Sesi aç</button>
+  <button id="btnFull">Tam ekran</button>
+</nav>
+
+<script type="module" src="/js/watch/main.js"></script>
+</body>
+</html>

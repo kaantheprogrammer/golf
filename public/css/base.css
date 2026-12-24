@@ -1,0 +1,41 @@
+@font-face { font-family: Archivo; src: url(/vendor/archivo/archivo-latin-standard-normal.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: Archivo; src: url(/vendor/archivo/archivo-latin-ext-standard-normal.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA, U+0304, U+0308, U+0329, U+1E00-1E9F, U+20A0-20C0; }
+
+:root {
+  --pine: #12372a;
+  --pine-2: #1b4b39;
+  --pine-3: #2c6650;
+  --ink: #0d2219;
+  --soft: #56685f;
+  --board: #f5f8f3;
+  --line: #cdd8cf;
+  --flag: #ffc72c;
+  --under: #c8102e;
+  --over: #1c7144;
+  --r: 6px;
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font: 400 1rem/1.4 Archivo, system-ui, sans-serif; color: var(--ink); background: var(--pine); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+button:disabled { opacity: .45; cursor: default; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--flag); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.wide { font-stretch: 118%; }
+.tight { font-stretch: 70%; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 22px; border-radius: var(--r); font-weight: 700; font-size: 1.05rem; text-align: center; text-decoration: none; color: inherit; }
+.btn.main { background: var(--flag); color: var(--ink); }
+.btn.main:active { background: #eab30f; }
+.btn.line { box-shadow: inset 0 0 0 2px currentColor; }
+
+/* Skor kartı gösterimi: birdie daire, bogey kare */
+.sc { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc.under { color: var(--under); box-shadow: inset 0 0 0 1.5px var(--under); border-radius: 50%; }
+.sc.over { color: var(--over); box-shadow: inset 0 0 0 1.5px var(--over); border-radius: 2px; }
+.rel.under { color: var(--under); }
+.rel.over { color: var(--over); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

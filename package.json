@@ -1,0 +1,21 @@
+{
+  "name": "golf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telefonu golf sopasi olarak kullanan, tarayici tabanli cok oyunculu golf",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.0.0 <23.0.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  }
+}

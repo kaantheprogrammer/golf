@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#12372a">
+<title>Golf – Oyuncu</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/play.css">
+</head>
+<body data-screen="join">
+
+<p id="banner" role="status" hidden></p>
+
+<section class="join">
+  <h1>Oyuna katıl</h1>
+  <form id="joinForm">
+    <label>Oda kodu
+      <input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+    </label>
+    <label>Adın
+      <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false" required>
+    </label>
+    <fieldset class="seg">
+      <legend>Hangi elinle vuruyorsun?</legend>
+      <label><input type="radio" name="hand" value="right" checked><span>Sağ</span></label>
+      <label><input type="radio" name="hand" value="left"><span>Sol</span></label>
+    </fieldset>
+    <p id="joinError" class="error" role="alert" hidden></p>
+    <button class="btn main">Katıl</button>
+  </form>
+  <p class="safety">Telefonu sıkı tut, çevrende yer aç. Bilek kayışın varsa tak.</p>
+</section>
+
+<section class="lobby">
+  <header class="bar"><b id="lobbyCode" class="wide"></b><button class="link" data-open="settings">Ayarlar</button></header>
+  <h1>Oyuncular</h1>
+  <ul id="lobbyList" class="people"></ul>
+  <div class="foot">
+    <button class="btn line" data-practice>Deneme vuruşu yap</button>
+    <button class="btn main" id="start">Oyunu başlat</button>
+  </div>
+</section>
+
+<section class="wait">
+  <header class="bar"><span id="waitHole"></span><button class="link" data-open="settings">Ayarlar</button></header>
+  <div class="grow center">
+    <p id="waitNote" class="note"></p>
+    <h1 id="waitTitle"></h1>
+  </div>
+  <ul id="waitList" class="people"></ul>
+  <div class="foot">
+    <button class="btn line" data-practice>Deneme vuruşu yap</button>
+    <button class="btn main" id="waitAct" hidden></button>
+  </div>
+</section>
+
+<section class="turn">
+  <header class="bar"><span id="turnHole"></span><button class="link" data-open="settings">Ayarlar</button></header>
+
+  <div class="dist">
+    <p class="hero num tight"><span id="dist"></span><small>m</small></p>
+    <dl>
+      <div><dt>Zemin</dt><dd id="lie"></dd></div>
+      <div><dt>Bayrak</dt><dd id="climb"></dd></div>
+      <div><dt>Rüzgâr</dt><dd class="wind"><svg id="windArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 9h-4v11h-4V11H6Z"/></svg><span id="wind" class="num"></span></dd></div>
+    </dl>
+  </div>
+
+  <div class="club">
+    <button id="clubPrev" aria-label="Daha uzun sopa">‹</button>
+    <div><b id="clubName" class="wide"></b><span id="clubReach" class="num"></span></div>
+    <button id="clubNext" aria-label="Daha kısa sopa">›</button>
+  </div>
+
+  <div class="target">
+    <div class="meter"><i id="markFill"></i><i id="markPin"></i></div>
+    <p>Hedef güç <b id="mark" class="num"></b></p>
+  </div>
+
+  <div class="aim" id="aim" role="slider" tabindex="0" aria-label="Nişan" aria-valuemin="-180" aria-valuemax="180">
+    <div class="tape" id="tape"></div>
+    <i class="needle"></i>
+    <p><span id="aimText"></span><small>Nişan almak için kaydır</small></p>
+  </div>
+
+  <div class="foot row">
+    <button class="btn line" data-practice>Deneme</button>
+    <button class="btn main" id="arm">Vuruşa geç</button>
+  </div>
+</section>
+
+<div id="swing" hidden>
+  <div class="ring"><i></i></div>
+  <p id="swingBig" class="wide"></p>
+  <p id="swingSmall"></p>
+  <div class="result" id="swingBar" hidden><div class="meter"><i id="gotFill"></i><i id="gotPin"></i></div></div>
+  <div id="pad" hidden><i id="padBall"></i><i id="padPull"></i></div>
+  <div class="foot row" id="swingFoot" hidden>
+    <button class="btn line" id="practiceClose">Kapat</button>
+    <button class="btn main" id="practiceAgain">Tekrar</button>
+  </div>
+  <button id="cancel"><i></i><span>Vazgeçmek için basılı tut</span></button>
+</div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Ayarlar</h2>
+    <fieldset class="seg">
+      <legend>Zorluk</legend>
+      <label><input type="radio" name="level" value="easy"><span>Kolay</span></label>
+      <label><input type="radio" name="level" value="normal"><span>Normal</span></label>
+      <label><input type="radio" name="level" value="pro"><span>Zor</span></label>
+    </fieldset>
+    <p class="hint" id="levelHint"></p>
+    <fieldset class="seg">
+      <legend>Vuruş şekli</legend>
+      <label><input type="radio" name="mode" value="motion"><span>Sallayarak</span></label>
+      <label><input type="radio" name="mode" value="touch"><span>Parmakla</span></label>
+    </fieldset>
+    <p class="hint" id="sensorHint"></p>
+    <div class="foot">
+      <button class="btn main">Tamam</button>
+      <button class="btn line" id="leave" type="button">Oyundan çık</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="/js/play/main.js"></script>
+</body>
+</html>

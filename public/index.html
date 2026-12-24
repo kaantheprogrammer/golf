@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12372a">
+<title>Golf</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/css/base.css">
+<style>
+  body { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); color: var(--board); }
+  .copy { padding: clamp(24px, 6vw, 88px); display: flex; flex-direction: column; justify-content: center; gap: 28px; }
+  h1 { font-size: clamp(2.6rem, 6.4vw, 5.6rem); line-height: .95; font-weight: 800; font-stretch: 112%; letter-spacing: -.02em; text-wrap: balance; }
+  .copy > p { max-width: 38ch; color: #c3d5ca; font-size: 1.1rem; }
+  form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding-top: 24px; border-top: 1px solid var(--pine-3); }
+  label { display: grid; gap: 6px; font-size: .9rem; color: #c3d5ca; }
+  input { width: 8.2em; height: 52px; padding: 0 14px; border: 0; border-radius: var(--r); background: var(--board); color: var(--ink); font-weight: 800; font-size: 1.3rem; letter-spacing: .18em; text-transform: uppercase; }
+  .map { background: #6fa653; overflow: hidden; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  #open { align-self: start; }
+  .phone #open { order: 3; min-height: 44px; font-weight: 600; background: none; color: var(--board); box-shadow: inset 0 0 0 2px var(--pine-3); }
+  .phone form { border: 0; padding: 0; }
+  .phone #play { background: var(--flag); color: var(--ink); box-shadow: none; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 30dvh auto; }
+    .map { order: -1; }
+    .copy { justify-content: start; padding-top: 28px; }
+    form .btn { flex: 1; }
+  }
+</style>
+</head>
+<body>
+<main class="copy">
+  <h1>Telefonun sopa, ekran saha.</h1>
+  <p>Oyunu bilgisayarda aç, telefonunla katıl. Telefonu golf sopası gibi salla, topu ekranda izle.</p>
+  <a class="btn main" id="open" href="/watch">Yeni oyun aç</a>
+  <form id="go">
+    <label>Oda kodu <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[A-Za-z]{4}" title="Büyük ekrandaki 4 harfli kod"></label>
+    <button class="btn line" id="play" name="to" value="/play">Oyna</button>
+    <button class="btn line" name="to" value="/watch">İzle</button>
+  </form>
+</main>
+<div class="map" aria-hidden="true">
+  <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice">
+    <rect width="600" height="700" fill="#5d9446"/>
+    <path d="M-40 760C120 640 60 520 170 430S420 330 380 160 520-40 640-60V760Z" fill="#74ad55"/>
+    <g fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5">
+      <path d="M150 262c10-108 122-170 226-150s170 116 138 222-138 160-246 138-128-108-118-210Z"/>
+      <path d="M118 262C130 122 262 48 388 72s202 142 164 270-168 196-298 168S106 390 118 262Z"/>
+      <path d="M84 262C98 88 254 0 402 28s236 170 192 324-200 232-352 200S70 412 84 262Z"/>
+    </g>
+    <path d="M182 264c8-84 98-136 182-120s138 92 112 178-112 130-200 112-102-86-94-170Z" fill="#9ccf6c"/>
+    <g fill="none" stroke="#2f6b34" stroke-opacity=".35" stroke-width="1.5">
+      <path d="M216 268c6-62 72-104 136-92s106 70 86 136-86 100-152 86-76-68-70-130Z"/>
+      <path d="M252 272c4-42 48-70 92-62s72 48 58 92-58 68-102 58-52-46-48-88Z"/>
+      <path d="M286 276c2-22 26-38 48-34s40 26 32 50-32 36-56 30-26-24-24-46Z"/>
+    </g>
+    <path d="M118 372c30-22 62 2 58 34s-50 48-74 26-12-42 16-60ZM470 138c26-12 54 12 48 42s-46 34-60 10-14-40 12-52Z" fill="#efdfae"/>
+    <ellipse cx="392" cy="266" rx="70" ry="7" fill="#0d2219" opacity=".22" transform="rotate(-18 326 286)"/>
+    <circle cx="326" cy="286" r="8" fill="#0d2219"/>
+    <path d="M326 286V96" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <path d="M328 98l84 28-84 32Z" fill="#ffc72c"/>
+    <circle cx="236" cy="392" r="8" fill="#fff"/>
+    <path d="M236 392C250 350 288 318 320 292" fill="none" stroke="#fff" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>
+  </svg>
+</div>
+<script type="module">
+  if (matchMedia('(pointer: coarse) and (max-width: 760px)').matches) document.body.classList.add('phone');
+  document.getElementById('go').addEventListener('submit', (e) => {
+    e.preventDefault();
+    location.href = `${e.submitter.value}?oda=${document.getElementById('code').value.toUpperCase()}`;
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Course, HOLES } from '../public/shared/course.js';
+import { CLUBS, clubById } from '../public/shared/clubs.js';
+import { simulateShot, dropPoint, clubReach, powerFor } from '../public/shared/physics.js';
+import { Room } from '../server/room.js';
+
+const courses = HOLES.map((_, i) => new Course(i));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('saha: tee ve bayrak doğru zeminde, greenler oynanabilir eğimde', () => {
+  for (const c of courses) {
+    assert.equal(c.surfaceAt(0, 0), 'tee');
+    assert.equal(c.surfaceAt(c.pin.x, c.pin.z), 'green');
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) {
+      assert.ok(c.normalAt(c.pin.x + x, c.pin.z + z)[1] > 0.997, `${c.hole.name} green çok eğimli`);
+    }
+  }
+});
+
+test('sopalar uzundan kısaya sıralı, %50 güç kabaca yarı mesafe', () => {
+  const r = CLUBS.filter((c) => !c.putter).map((c) => clubReach(c, 'tee'));
+  for (let i = 1; i < r.length; i++) assert.ok(r[i] < r[i - 1]);
+  const half = clubReach(clubById('7i'), 'tee', 0.5) / clubReach(clubById('7i'), 'tee');
+  assert.ok(half > 0.42 && half < 0.6, `oran ${half}`);
+});
+
+test('powerFor önerdiği güçle istenen mesafeyi verir', () => {
+  for (const id of ['7i', 'pw', 'sw']) {
+    const c = clubById(id), d = clubReach(c, 'fairway') * 0.7;
+    assert.ok(Math.abs(clubReach(c, 'fairway', powerFor(c, 'fairway', d)) - d) < 3);
+  }
+});
+
+test('açık yüz topu sağa, kapalı yüz sola götürür', () => {
+  const shot = (face) => simulateShot({ course: courses[0], from: { x: 0, z: 0 }, surface: 'tee', club: clubById('7i'), power: 0.8, aim: 0, face });
+  assert.ok(shot(8).end.x > shot(0).end.x + 5);
+  assert.ok(shot(-8).end.x < shot(0).end.x - 5);
+});
+
+test('düz kısa putt girer, çok sert putt girmez', () => {
+  const c = courses[0];
+  const from = { x: c.pin.x, z: c.pin.z + 1.5 };
+  const putt = (power) => simulateShot({ course: c, from, surface: 'green', club: clubById('pt'), power, aim: 0 });
+  assert.equal(putt(0.32).result, 'holed');
+  assert.notEqual(putt(1).result, 'holed');
+});
+
+test('suya giden top kuru bir yere bırakılır', () => {
+  const c = courses[2], from = { x: 0, z: -340 };
+  const res = simulateShot({ course: c, from, surface: 'fairway', club: clubById('sw'), power: 0.62, aim: 0.1 });
+  assert.equal(res.result, 'water');
+  const d = dropPoint(c, res.lastDry, from);
+  assert.ok(!['water', 'out'].includes(c.surfaceAt(d.x, d.z)));
+});
+
+test('her sopa, güç ve yönde simülasyon sonlu ve geçerli', () => {
+  const ok = new Set(['holed', 'water', 'out', 'tee', 'fairway', 'fringe', 'green', 'rough', 'sand']);
+  for (const c of courses) for (const club of CLUBS) for (const power of [0.03, 0.5, 1.12]) for (const face of [-20, 0, 20]) {
+    const from = club.putter ? { x: c.pin.x + 6, z: c.pin.z } : { x: 0, z: 0 };
+    const r = simulateShot({ course: c, from, surface: club.putter ? 'green' : 'tee', club, power, face, aim: 0.2, wind: { x: 5, z: -3 }, seed: 7 });
+    assert.ok(ok.has(r.result), r.result);
+    assert.ok(r.path.every(Number.isFinite));
+    assert.ok(r.duration < 46);
+  }
+});
+
+// --- Oda ---
+
+function phone() {
+  const conn = { log: [], sendRaw: (d) => conn.log.push(JSON.parse(d)), send: (m) => conn.log.push(m), replaced: () => { conn.wasReplaced = true; } };
+  conn.state = () => conn.log.filter((m) => m.t === 'state').at(-1);
+  return conn;
+}
+const fast = { settle: 0, holeEnd: 60, dropped: 40, idle: 80 };
+// Uçuş süresi gerçek zamanlıdır; testte sonuç hemen işlensin diye setTimeout kısaltılır.
+function quickRoom() {
+  const room = new Room('TEST', { timing: { ...fast, settle: -1e6 }, random: () => 0.1 });
+  return room;
+}
+
+test('oda: sıra, skor ve delik geçişi', async () => {
+  const room = quickRoom();
+  const [a, b, v] = [phone(), phone(), phone()];
+  room.addViewer(v);
+  const A = room.join(a, { name: 'Ayşe' }).player, B = room.join(b, { name: '<b>Can</b>' }).player;
+  assert.equal(B.name, 'bCan/b');
+  room.start();
+  assert.equal(room.turn, A.id);
+  assert.equal(room.ctx.club, '7i');
+
+  room.swing(B, { power: 1, face: 0 }); // Sırası değil
+  assert.equal(room.phase, 'play');
+  room.swing(A, { power: 0.9, face: 0 });
+  assert.equal(room.phase, 'flight');
+  assert.ok(v.log.at(-2).path.length > 100, 'izleyici yörünge alır');
+  assert.equal(a.log.at(-2).path, undefined, 'telefon yörünge almaz');
+  await wait(15);
+  assert.equal(room.turn, B.id, 'önce herkes tee vuruşunu yapar');
+
+  // Topları çukurun dibine koyup bitir
+  for (const p of [B, A]) {
+    if (p === B) { room.swing(B, { power: 0.5, face: 0 }); await wait(15); }
+    p.ball = { x: room.course.pin.x, z: room.course.pin.z + 1, surface: 'green' };
+  }
+  for (let i = 0; i < 12 && room.phase === 'play'; i++) {
+    const p = room.current;
+    p.ball = { x: room.course.pin.x, z: room.course.pin.z + 1, surface: 'green' };
+    room.club(p, 'pt');
+    room.aim(p, 0);
+    room.swing(p, { power: 0.3, face: 0 });
+    await wait(15);
+  }
+  assert.equal(room.phase, 'holeEnd');
+  assert.ok(A.scores[0] >= 2 && B.scores[0] >= 2);
+  room.next();
+  assert.equal(room.holeIndex, 1);
+  assert.equal(room.phase, 'play');
+  room.destroy();
+});
+
+test('oda: kopan oyuncunun sırası geçer, aynı jetonla geri döner', async () => {
+  const room = quickRoom();
+  const [a, b] = [phone(), phone()];
+  const A = room.join(a, { name: 'A' }).player, B = room.join(b, { name: 'B' }).player;
+  room.start();
+  room.dropPlayer(A, a);
+  await wait(60);
+  assert.equal(room.turn, B.id);
+  const a2 = phone();
+  const again = room.join(a2, { name: 'A', token: A.token }).player;
+  assert.equal(again, A);
+  assert.equal(room.players.length, 2);
+  assert.equal(A.away, false);
+  room.destroy();
+});
+
+test('oda: herkes koparsa oyun bekler, dönen kaldığı yerden oynar', async () => {
+  const room = quickRoom();
+  const a = phone();
+  const A = room.join(a, { name: 'A' }).player;
+  room.start();
+  room.dropPlayer(A, a);
+  await wait(60);
+  assert.equal(room.phase, 'play');
+  room.join(phone(), { name: 'A', token: A.token });
+  assert.equal(room.turn, A.id);
+  room.destroy();
+});
+
+test('oda: vuruş sınırına ulaşan topu kaldırır, bozuk girdi yok sayılır', async () => {
+  const room = quickRoom();
+  const A = room.join(phone(), { name: 'A' }).player;
+  room.start();
+  room.swing(A, { power: NaN });
+  room.aim(A, 'x');
+  room.club(A, 'yok');
+  assert.equal(room.phase, 'play');
+  for (let i = 0; i < 8; i++) { room.club(A, 'pt'); room.swing(A, { power: 0.03, face: 0 }); await wait(10); }
+  assert.equal(room.phase, 'holeEnd');
+  assert.equal(A.scores[0], 8);
+  room.destroy();
+});

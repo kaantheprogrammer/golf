@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: golf
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
