@@ -31,13 +31,17 @@ button:disabled { opacity: .45; cursor: default; }
 .btn.main:active { background: #eab30f; }
 .btn.line { box-shadow: inset 0 0 0 2px currentColor; }
 
-/* Delik sayısı seçimi */
-.round { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.round button { min-height: 50px; padding: 0 .4em; font-weight: 600; background: var(--pick, #e4ebe3); color: var(--pick-ink, var(--ink)); }
-.round button:first-child { border-radius: var(--r) 0 0 var(--r); }
-.round button:nth-child(3) { border-radius: 0 var(--r) var(--r) 0; }
-.round button[aria-pressed=true] { background: var(--picked, var(--pine)); color: var(--picked-ink, var(--board)); }
-.round p { grid-column: 1 / -1; padding-top: 6px; font-size: .95em; color: var(--pick-note, var(--soft)); }
+/* Karakter portresi, oyuncunun renginde bir daire içinde */
+.face { width: 2em; height: 2em; border-radius: 50%; background: var(--c, var(--pine-3)); object-fit: cover; flex: none; }
+
+/* Oyun türü ve delik sayısı seçimi */
+.pick { display: grid; gap: 6px; }
+.opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.opts button { line-height: 1.15; min-height: 50px; padding: 0 .4em; font-weight: 600; background: var(--pick, #e4ebe3); color: var(--pick-ink, var(--ink)); }
+.opts button:first-child { border-radius: var(--r) 0 0 var(--r); }
+.opts button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+.opts button[aria-pressed=true] { background: var(--picked, var(--pine)); color: var(--picked-ink, var(--board)); }
+.pick p { font-size: .95em; color: var(--pick-note, var(--soft)); }
 
 /* Skor kartı gösterimi: birdie daire, bogey kare */
 .sc { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; }

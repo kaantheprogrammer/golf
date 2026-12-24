@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { Golfer } from '/public/js/watch/golfer.js';
+import { CHARACTERS } from '/public/shared/characters.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(192, 192);
+renderer.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(), golfer = new Golfer(), camera = new THREE.PerspectiveCamera(18.5, 1, 0.1, 10);
+const sun = new THREE.DirectionalLight('#ffeccb', 2.6);
+sun.position.set(2, 3, 2.4);
+scene.add(new THREE.HemisphereLight('#e6f2ff', '#8d9a70', 2.1), sun, golfer.group);
+golfer.lean.rotation.z = 0; // Dik dursun
+for (const m of [...golfer.arms, ...golfer.sleeves, ...golfer.shoulders, golfer.hands, golfer.club]) m.visible = false;
+window.portraits = CHARACTERS.map(({ id }) => {
+  golfer.set({ color: '#eef2ea', hand: 'right', char: id }, { id: '7i' });
+  golfer.cap.color.set('#ffffff');
+  camera.position.set(0.6, 1.72, 0.92);
+  camera.lookAt(-0.87, 1.615, 0);
+  renderer.render(scene, camera);
+  return [id, renderer.domElement.toDataURL('image/webp', 0.86)];
+});
+for (const [id, url] of portraits) { const i = new Image(); i.src = url; i.title = id; i.style.background = '#2c6650'; document.body.append(i); }
+</script>
+<body></body>

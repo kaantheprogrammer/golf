@@ -207,9 +207,30 @@ export const LEVELS = {
   pro: { name: 'Zor', full: 1050, putt: 370, twist: 0.5 },
 };
 
-export function toShot({ speed, twist }, level, putter) {
-  const l = LEVELS[level] || LEVELS.normal;
-  const power = Math.min(1.12, speed / (putter ? l.putt : l.full));
+// Kişisel ayar: oyuncunun kendi rahat vuruşları Normal zorluktaki başvuru hızı olur,
+// Kolay ve Zor aynı oranda kayar. Ayar puttu CAL_PUTT metre için istenir.
+export const CAL_SWINGS = 3;
+export const CAL_PUTT = 5;
+const CAL_LIMIT = { full: [350, 1700], putt: [150, 700] };
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+const within = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
+
+/** @param speeds {full:[°/sn], putt:[°/sn]}, puttPower: CAL_PUTT metrelik puttun gerektirdiği güç */
+export const calibrate = ({ full, putt }, puttPower) => ({
+  full: Math.round(within(median(full), CAL_LIMIT.full)),
+  putt: Math.round(within(median(putt) / puttPower, CAL_LIMIT.putt)),
+});
+// Kayıtlı metni okur; bozuksa ayar yok sayılır.
+export function readCal(text) {
+  try {
+    const c = JSON.parse(text);
+    return ['full', 'putt'].every((k) => c[k] >= CAL_LIMIT[k][0] && c[k] <= CAL_LIMIT[k][1]) ? { full: c.full, putt: c.putt } : null;
+  } catch { return null; }
+}
+
+export function toShot({ speed, twist }, level, putter, cal = null) {
+  const l = LEVELS[level] || LEVELS.normal, kind = putter ? 'putt' : 'full';
+  const power = Math.min(1.12, speed / (cal ? (l[kind] * cal[kind]) / LEVELS.normal[kind] : l[kind]));
   const dead = putter ? 2 : 4, cap = putter ? 6 : 15;
   const raw = Math.sign(twist) * Math.max(0, Math.abs(twist) - dead) * l.twist;
   return { power, face: Math.max(-cap, Math.min(cap, raw)) };

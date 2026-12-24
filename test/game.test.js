@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Course, HOLES, ROUND_SIZES } from '../public/shared/course.js';
 import { CLUBS, clubById } from '../public/shared/clubs.js';
 import { simulateShot, dropPoint, clubReach, powerFor, suggestClub } from '../public/shared/physics.js';
+import { MODES, TRIES, shotValue, beats, bestOf } from '../public/shared/modes.js';
 import { Room } from '../server/room.js';
 
 const courses = HOLES.map((_, i) => new Course(i));
@@ -214,7 +215,7 @@ function finishHole(room) {
 test('oda: seçilen sayıda delik oynanır, sonraki kısa oyun kaldığı yerden sürer', () => {
   const room = quickRoom(), a = phone();
   room.join(a, { name: 'A' });
-  assert.deepEqual(a.state().upcoming, [0, 1, 2]);
+  assert.deepEqual(a.state().upcoming, { mode: 'stroke', size: 3, holes: [0, 1, 2] });
   const played = [];
   const playRound = () => {
     room.start();
@@ -225,10 +226,10 @@ test('oda: seçilen sayıda delik oynanır, sonraki kısa oyun kaldığı yerden
     played.push(holes);
   };
   playRound();
-  room.setSize(6);
+  room.setup({ n: 6 });
   playRound();
   playRound();
-  room.setSize(9);
+  room.setup({ n: 9 });
   playRound();
   assert.deepEqual(played, [[0, 1, 2], [3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6, 7, 8]]);
   room.destroy();
@@ -237,10 +238,11 @@ test('oda: seçilen sayıda delik oynanır, sonraki kısa oyun kaldığı yerden
 test('oda: delik sayısı oyun sürerken ya da geçersiz değerle değişmez', () => {
   const room = quickRoom();
   room.join(phone(), { name: 'A' });
-  for (const n of [0, 4, 99, '6', NaN, null]) room.setSize(n);
+  for (const n of [0, 4, 99, '6', NaN, null]) room.setup({ n });
   assert.equal(room.size, ROUND_SIZES[0]);
   room.start();
-  room.setSize(9);
+  room.setup({ n: 9, mode: 'pin' });
+  assert.equal(room.nextMode, 'stroke');
   assert.equal(room.size, ROUND_SIZES[0]);
   assert.equal(room.round.length, ROUND_SIZES[0]);
   room.destroy();
@@ -249,7 +251,7 @@ test('oda: delik sayısı oyun sürerken ya da geçersiz değerle değişmez', (
 test('oda: başa dönen oyunda ilk vuruş sırası oynanan önceki deliğe göre', () => {
   const room = quickRoom();
   const A = room.join(phone(), { name: 'A' }).player, B = room.join(phone(), { name: 'B' }).player;
-  room.setSize(6);
+  room.setup({ n: 6 });
   room.first = 6; // 7, 8, 9, 1, 2, 3
   room.start();
   assert.equal(room.turn, A.id);
@@ -261,5 +263,91 @@ test('oda: başa dönen oyunda ilk vuruş sırası oynanan önceki deliğe göre
   room.next();
   assert.equal(room.holeIndex, 0);
   assert.equal(room.turn, B.id);
+  room.destroy();
+});
+
+// --- Yarışmalar ---
+
+test('yarışma: su ve saha dışı sayılmaz, uzun vuruşta büyük, bayrakta küçük değer iyidir', () => {
+  assert.equal(shotValue('drive', { result: 'rough', total: 231.44, left: 200 }), 231.4);
+  assert.equal(shotValue('pin', { result: 'green', total: 130, left: 2.26 }), 2.3);
+  assert.equal(shotValue('pin', { result: 'water', total: 130, left: 2 }), null);
+  assert.equal(bestOf('drive', [null, 210, 231.4, 190]), 231.4);
+  assert.equal(bestOf('pin', [12, null, 0, 3]), 0);
+  assert.equal(bestOf('pin', [null, null]), null);
+  assert.equal(beats('pin', 5, 5), false);
+  for (const m of Object.values(MODES)) for (const h of m.holes ?? []) assert.ok(HOLES[h]);
+});
+
+test('yarışma: herkes 3 hak kullanır, geride olan önce vurur, sonra oyun biter', async () => {
+  const room = quickRoom(), [a, b] = [phone(), phone()];
+  const A = room.join(a, { name: 'A' }).player, B = room.join(b, { name: 'B' }).player;
+  room.setup({ mode: 'pin' });
+  assert.deepEqual(a.state().upcoming.holes, [0]);
+  room.start();
+  assert.equal(room.phase, 'play');
+  const order = [];
+  // A her seferinde bayrağa yakın, B kısa vurur.
+  for (let i = 0; i < 20 && room.phase === 'play'; i++) {
+    const p = room.current;
+    order.push(p.name);
+    assert.deepEqual([p.ball.x, p.ball.z], [0, 0], 'her hak tee vuruşudur');
+    room.swing(p, { power: p === A ? room.ctx.mark : 0.4, face: 0 });
+    await wait(15);
+  }
+  assert.equal(order.join(''), 'ABBABA');
+  assert.equal(room.phase, 'gameEnd');
+  assert.equal(A.tries.length, TRIES);
+  assert.ok(bestOf('pin', A.tries) < bestOf('pin', B.tries));
+  assert.deepEqual(a.state().players[0].ball, A.mark, 'en iyi vuruşun yeri işaretlenir');
+  assert.ok(A.scores.every((s) => s === null), 'yarışma skor kartına yazılmaz');
+
+  room.start();
+  assert.equal(room.holeIndex, MODES.pin.holes[1], 'yeni yarışma başka delikte');
+  assert.deepEqual(A.tries, []);
+  room.destroy();
+});
+
+test('yarışma: suya giden hak sayılmaz ama harcanır', async () => {
+  const room = quickRoom(), A = room.join(phone(), { name: 'A' }).player;
+  room.setup({ mode: 'pin' });
+  room.contests.pin = 1; // Ada
+  room.start();
+  room.swing(A, { power: room.ctx.mark * 0.8, face: 0 });
+  await wait(15);
+  assert.deepEqual(A.tries, [null]);
+  assert.equal(A.mark, null);
+  assert.equal(room.turn, A.id);
+  assert.equal(A.strokes, 1, 'ceza vuruşu eklenmez');
+  room.destroy();
+});
+
+test('yarışma: atlanan ve sonradan katılan oyuncu yarışmayı kilitlemez', async () => {
+  const room = quickRoom();
+  const A = room.join(phone(), { name: 'A' }).player, B = room.join(phone(), { name: 'B' }).player;
+  room.setup({ mode: 'drive' });
+  room.start();
+  assert.equal(room.ctx.club, 'dr');
+  room.skip(A);
+  assert.equal(room.turn, B.id);
+  room.swing(B, { power: 1, face: 0 });
+  const C = room.join(phone(), { name: 'C' }).player;
+  await wait(15);
+  assert.equal(room.turn, C.id, 'yeni gelenin hakkı daha çok');
+  room.leave(C);
+  for (let i = 0; i < 2; i++) { room.swing(B, { power: 1, face: 0 }); await wait(15); }
+  assert.equal(room.phase, 'gameEnd');
+  assert.ok(bestOf('drive', B.tries) > 180);
+  room.destroy();
+});
+
+test('oda: karakter doğrulanır, sonradan değiştirilebilir', () => {
+  const room = quickRoom(), a = phone();
+  const A = room.join(a, { name: 'A', char: 'robot' }).player;
+  assert.equal(a.state().players[0].char, 'robot');
+  room.look(A, 'panda');
+  assert.equal(a.state().players[0].char, 'panda');
+  room.look(A, '../x');
+  assert.equal(a.state().players[0].char, 'klasik');
   room.destroy();
 });

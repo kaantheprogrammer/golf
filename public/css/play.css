@@ -15,6 +15,8 @@ h1 { font-size: 2.1rem; line-height: 1.05; font-weight: 800; font-stretch: 112%;
 .note { color: #c3d5ca; font-size: 1.1rem; }
 .foot { display: grid; gap: 10px; margin-top: auto; }
 .foot.row { grid-template-columns: 1fr 1.9fr; }
+.duo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.duo .btn { padding: 0 8px; }
 
 /* Giriş */
 form { display: grid; gap: 18px; }
@@ -40,13 +42,23 @@ input:not([type=radio]) { width: 100%; height: 56px; padding: 0 16px; border: 0;
 .people li:first-child { border-radius: var(--r) var(--r) 0 0; }
 .people li:last-child { border-radius: 0 0 var(--r) var(--r); }
 .people li:only-child { border-radius: var(--r); }
-.people i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex: none; }
+.people .face { width: 36px; height: 36px; }
 .people span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .people .off { opacity: .55; }
 .people em { font-style: normal; font-weight: 500; color: var(--soft); }
 
-/* Koyu zeminde delik seçimi */
-.round { --pick: var(--pine-2); --pick-ink: var(--board); --picked: var(--board); --picked-ink: var(--ink); --pick-note: #c3d5ca; }
+/* Koyu zeminde oyun seçimi */
+.pick { --pick: var(--pine-2); --pick-ink: var(--board); --picked: var(--board); --picked-ink: var(--ink); --pick-note: #c3d5ca; }
+
+/* Karakter seçimi */
+.chars { border: 0; padding: 0; min-width: 0; }
+.chars legend { padding: 0 0 6px; color: #c3d5ca; }
+.chars > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.chars label { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: var(--r); background: var(--pine-2); color: var(--board); font-size: .85rem; font-weight: 600; }
+.chars input { position: absolute; opacity: 0; }
+.chars img { width: min(56px, 90%); height: auto; aspect-ratio: 1; }
+.chars label:has(:checked) { background: var(--board); color: var(--ink); }
+.chars label:has(:focus-visible) { outline: 3px solid var(--flag); outline-offset: 2px; }
 
 /* Vuruş hazırlığı */
 .turn { gap: 16px; }
@@ -109,9 +121,12 @@ input:not([type=radio]) { width: 100%; height: 56px; padding: 0 16px; border: 0;
 #padPull { position: absolute; left: 50%; top: 18%; width: 12px; height: var(--h, 0px); margin-left: -6px; border-radius: 6px; background: var(--ink); transform-origin: top; rotate: var(--a, 0deg); }
 
 dialog { margin: auto 0 0; width: 100%; max-width: none; border: 0; padding: 24px 20px max(20px, env(safe-area-inset-bottom)); background: var(--pine); color: var(--board); border-top: 2px solid var(--pine-3); }
+dialog { max-height: 94dvh; overflow-y: auto; }
 dialog::backdrop { background: #06140ecc; }
 dialog h2 { font-size: 1.5rem; font-weight: 800; }
+.cal { display: grid; gap: 10px; }
 .hint { color: #c3d5ca; margin-top: -10px; font-size: .95rem; min-height: 2.7em; }
+.hint:empty { display: none; }
 
 @media (max-height: 640px) {
   .hero { font-size: 5rem; }

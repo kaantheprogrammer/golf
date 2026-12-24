@@ -1,10 +1,13 @@
 import { Link } from '../net.js';
 import { HOLES } from '../../shared/course.js';
 import { CLUBS, clubById } from '../../shared/clubs.js';
-import { LIE_NAMES, pct, metres, relText, totalRel, relClass } from '../text.js';
-import { roundPicker } from '../round.js';
+import { MODES, TRIES, isContest, shotValue } from '../../shared/modes.js';
+import { CHARACTERS } from '../../shared/characters.js';
+import { powerFor } from '../../shared/physics.js';
+import { LIE_NAMES, pct, metres, relText, tryText, ranked, winners, scoreText, scoreClass } from '../text.js';
+import { gamePicker } from '../pick.js';
 import * as sound from '../sound.js';
-import { SwingDetector, AxisGuard, LEVELS, toShot } from './swing.js';
+import { SwingDetector, AxisGuard, LEVELS, CAL_SWINGS, CAL_PUTT, calibrate, readCal, toShot } from './swing.js';
 
 const $ = (id) => document.getElementById(id);
 const RAD = Math.PI / 180;
@@ -18,6 +21,7 @@ const buzz = (p) => navigator.vibrate?.(p);
 let link = null, me = null, state = null;
 let level = store.get('level') || 'normal';
 let mode = store.get('mode') || 'motion';
+let cal = readCal(store.get('cal'));
 let flight = null; // Uçan kendi topum
 let aim = 0, dragging = false;
 
@@ -50,7 +54,7 @@ async function startSensor() {
 
 // --- Vuruş ekranı ---
 
-const swing = { open: false, practice: false, putter: false, touch: false };
+const swing = { open: false, practice: false, putter: false, touch: false, cal: null };
 let lastPose = 0;
 
 const detector = new SwingDetector({
@@ -60,7 +64,7 @@ const detector = new SwingDetector({
     paintSwing(phase);
   },
   onPose(theta, twist) { sendPose(theta, twist); },
-  onImpact(hit) { impact(toShot(hit, level, swing.putter)); },
+  onImpact(hit) { if (swing.cal) calSwing(hit); else impact(toShot(hit, level, swing.putter, cal)); },
 });
 
 function sendPose(theta, twist) {
@@ -74,7 +78,7 @@ function openSwing(practice) {
   sound.unlock();
   keepAwake();
   const ctx = state?.ctx;
-  Object.assign(swing, { open: true, practice, putter: !practice || myTurn() ? ctx?.club === 'pt' : false, touch: mode === 'touch' || !sensor.ok });
+  Object.assign(swing, { open: true, practice, cal: null, putter: !practice || myTurn() ? ctx?.club === 'pt' : false, touch: mode === 'touch' || !sensor.ok });
   $('swing').hidden = false;
   $('swing').classList.toggle('touch', swing.touch);
   $('pad').hidden = !swing.touch;
@@ -90,6 +94,7 @@ function openSwing(practice) {
 function closeSwing({ tell = true } = {}) {
   if (!swing.open) return;
   swing.open = false;
+  clearTimeout(swing.calNext);
   detector.disarm();
   $('swing').hidden = true;
   if (tell && !swing.practice) link.send({ t: 'arm', on: false });
@@ -101,6 +106,10 @@ function paintSwing(phase) {
   if (swing.touch) {
     $('swingBig').textContent = 'Çek, fırlat';
     $('swingSmall').textContent = 'Aşağı çekerek gücü ayarla, sonra parmağını hızla yukarı it.';
+  } else if (swing.cal) {
+    const n = swing.cal[swing.putter ? 'putt' : 'full'].length + 1;
+    $('swingBig').textContent = phase === 'settle' ? 'Sabit dur' : swing.putter ? 'Putt' : 'Vur!';
+    $('swingSmall').textContent = `${n}/${CAL_SWINGS} · ${swing.putter ? `${CAL_PUTT} metrelik bir putt düşün, o kadar vur.` : 'Rahat ama tam güç bir vuruş yap.'}`;
   } else if (phase === 'settle') {
     $('swingBig').textContent = 'Sabit dur';
     $('swingSmall').textContent = 'Telefonu sopa gibi kavra, üst kenarı yere baksın.';
@@ -129,6 +138,38 @@ function impact({ power, face }) {
   swing.sent = setTimeout(() => closeSwing({ tell: false }), 2200);
 }
 
+// --- Salınım ayarı: önce tam vuruşlar, sonra puttlar kaydedilir ---
+
+function openCal() {
+  openSwing(true);
+  swing.cal = { full: [], putt: [] };
+  armCal();
+}
+function armCal() {
+  swing.putter = swing.cal.full.length >= CAL_SWINGS;
+  detector.arm({ putter: swing.putter });
+  paintSwing('settle');
+}
+function calSwing({ speed }) {
+  const list = swing.cal[swing.putter ? 'putt' : 'full'];
+  list.push(speed);
+  buzz(60);
+  sound.play('hit', swing.putter ? 0.3 : 0.9, swing.putter);
+  paintSwing('done');
+  $('swingBig').textContent = `${Math.round(speed)}°`;
+  if (swing.cal.putt.length < CAL_SWINGS) {
+    $('swingSmall').textContent = swing.putter || list.length < CAL_SWINGS ? 'Kaydedildi, tekrar adrese dön.' : 'Tam vuruş tamam. Şimdi putt.';
+    swing.calNext = setTimeout(armCal, 1600);
+    return;
+  }
+  cal = calibrate(swing.cal, powerFor(clubById('pt'), 'green', CAL_PUTT + 0.4));
+  store.set('cal', JSON.stringify(cal));
+  $('swingBig').textContent = 'Hazır';
+  $('swingSmall').textContent = `Güç sana göre ayarlandı: tam vuruş ${cal.full}°/sn, putt ${cal.putt}°/sn.`;
+  $('cancel').hidden = true;
+  $('swingFoot').hidden = false;
+}
+
 function faceText(face) {
   const a = Math.abs(face);
   if (a < 0.6) return 'Dümdüz';
@@ -145,6 +186,9 @@ $('cancel').addEventListener('contextmenu', (e) => e.preventDefault());
 $('cancel').addEventListener('keydown', (e) => { if (e.key === 'Enter') closeSwing(); });
 $('practiceClose').onclick = () => closeSwing();
 $('practiceAgain').onclick = () => openSwing(true);
+$('lobbyCal').onclick = openCal;
+$('calStart').onclick = () => { $('settings').close(); openCal(); };
+$('calReset').onclick = () => { store.set('cal', cal = null); paintSettings(); };
 document.querySelectorAll('[data-practice]').forEach((b) => { b.onclick = () => openSwing(true); });
 $('arm').onclick = () => openSwing(false);
 
@@ -231,18 +275,21 @@ const player = () => state?.players.find((p) => p.id === me?.id);
 const myTurn = () => state?.phase === 'play' && state.turn === me?.id && !flight;
 const nameOf = (id) => state.players.find((p) => p.id === id)?.name || '';
 
-const pickers = ['lobbyRound', 'waitRound'].map((id) => roundPicker($(id), (n) => link.send({ t: 'round', n })));
+const pickers = ['lobbyPick', 'waitPick'].map((id) => gamePicker($(id), (m) => link.send(m)));
 
 function show(screen) { document.body.dataset.screen = screen; }
 
 function row(p, right, cls) {
-  const li = document.createElement('li'), dot = document.createElement('i'), n = document.createElement('span'), r = document.createElement('em');
+  const li = document.createElement('li'), face = document.createElement('img'), n = document.createElement('span'), r = document.createElement('em');
   li.style.setProperty('--c', p.color);
   li.classList.toggle('off', !p.on);
+  face.className = 'face';
+  face.src = `/img/${p.char}.webp`;
+  face.alt = '';
   n.textContent = p.id === me.id ? `${p.name} (sen)` : p.name;
   r.textContent = right;
   if (cls) r.className = cls;
-  li.append(dot, n, r);
+  li.append(face, n, r);
   return li;
 }
 
@@ -252,7 +299,8 @@ function render() {
   if (!p) return;
   const hole = HOLES[state.hole];
   for (const paint of pickers) paint(state.upcoming);
-  const holeText = `${state.hole + 1}. delik, ${hole.name} · Par ${hole.par}`;
+  const contest = isContest(state.mode), drive = state.mode === 'drive';
+  const holeText = contest ? `${MODES[state.mode].name} · ${hole.name}` : `${state.hole + 1}. delik, ${hole.name} · Par ${hole.par}`;
 
   if (state.phase === 'lobby') {
     $('lobbyCode').textContent = state.room;
@@ -262,10 +310,15 @@ function render() {
 
   if (myTurn()) {
     const c = state.ctx, club = clubById(c.club), i = CLUBS.indexOf(club);
-    $('turnHole').textContent = `${state.hole + 1}. delik · Par ${hole.par} · ${p.strokes + 1}. vuruş`;
+    $('turnHole').textContent = contest ? `${MODES[state.mode].name} · hak ${p.tries.length + 1}/${TRIES}` : `${state.hole + 1}. delik · Par ${hole.par} · ${p.strokes + 1}. vuruş`;
     $('dist').textContent = c.dist < 20 ? c.dist.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : Math.round(c.dist);
     $('lie').textContent = LIE_NAMES[c.lie];
-    $('climb').textContent = Math.abs(c.climb) < 0.3 ? 'Aynı seviyede' : `${Math.abs(c.climb).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} m ${c.climb > 0 ? 'yukarıda' : 'aşağıda'}`;
+    // En uzun vuruşta bayrak değil, geçilecek mesafe önemlidir.
+    const lead = drive ? winners(state)[0] : null;
+    if (drive) $('dist').textContent = Math.round(c.reach);
+    $('climbName').textContent = drive ? 'Lider' : 'Bayrak';
+    if (drive) $('climb').textContent = lead ? scoreText(state, lead) : 'Henüz yok';
+    else $('climb').textContent = Math.abs(c.climb) < 0.3 ? 'Aynı seviyede' : `${Math.abs(c.climb).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} m ${c.climb > 0 ? 'yukarıda' : 'aşağıda'}`;
     $('wind').textContent = `${state.wind.speed.toLocaleString('tr-TR')} m/s`;
     $('clubName').textContent = club.name;
     $('clubReach').textContent = `tam güç ${metres(c.reach)}`;
@@ -286,9 +339,9 @@ function render() {
   act.hidden = true;
   let note = '', title = '';
   if (state.phase === 'gameEnd') {
-    const best = Math.min(...state.players.map((q) => totalRel(q.scores)));
     note = 'Oyun bitti';
-    title = state.players.length > 1 && totalRel(p.scores) === best ? 'Kazandın!' : `${relText(totalRel(p.scores))} ile bitirdin`;
+    title = state.players.length > 1 && winners(state).includes(p) ? 'Kazandın!'
+      : contest && scoreText(state, p) === '–' ? 'Sayılan vuruşun yok' : contest ? `En iyin ${scoreText(state, p)}` : `${scoreText(state, p)} ile bitirdin`;
     act.textContent = 'Yeniden oyna'; act.onclick = () => link.send({ t: 'start' }); act.hidden = false;
   } else if (state.phase === 'holeEnd') {
     const s = p.scores[state.hole];
@@ -304,7 +357,7 @@ function render() {
     title = 'Sıran atlandı';
     act.textContent = 'Oyuna dön'; act.onclick = () => link.send({ t: 'back' }); act.hidden = false;
   } else if (p.done) {
-    note = `Deliği ${p.strokes} vuruşta bitirdin`;
+    note = contest ? 'Haklarını kullandın' : `Deliği ${p.strokes} vuruşta bitirdin`;
     title = 'Diğerleri oynuyor';
   } else if (state.turn) {
     note = state.phase === 'flight' ? 'Top yolda' : 'Sıra';
@@ -312,10 +365,9 @@ function render() {
   } else title = 'Bekleniyor';
   $('waitNote').textContent = note;
   $('waitTitle').textContent = title;
-  const sorted = [...state.players].sort((a, b) => totalRel(a.scores) - totalRel(b.scores));
-  $('waitList').replaceChildren(...sorted.map((q) => {
-    const rel = totalRel(q.scores);
-    return row(q, q.scores.some((s) => s !== null) ? relText(rel) : '', `num rel ${relClass(rel)}`);
+  $('waitList').replaceChildren(...ranked(state).map((q) => {
+    const played = contest ? q.tries.length : q.scores.some((s) => s !== null);
+    return row(q, played ? scoreText(state, q) : '', `num rel ${scoreClass(state, q)}`);
   }));
   show('wait');
 }
@@ -325,12 +377,18 @@ const RESULT = {
   water: () => ['1 ceza vuruşu', 'Suya düştü'],
   out: () => ['1 ceza vuruşu, aynı yerden tekrar', 'Saha dışı'],
 };
+function contestResult(s) {
+  if (!isContest(state.mode)) return null;
+  const v = shotValue(state.mode, s);
+  if (v === null) return ['Bu hak sayılmadı', RESULT[s.result](s)[1]];
+  return s.result === 'holed' ? RESULT.holed({ strokes: 1 }) : [state.mode === 'pin' ? 'Bayrağa uzaklık' : LIE_NAMES[s.result], tryText(v)];
+}
 function onShot(s) {
   if (s.player !== me.id) return;
   clearTimeout(swing.sent);
   swing.sent = setTimeout(() => closeSwing({ tell: false }), 1500);
   const f = flight = { landed: false };
-  const [note, title] = RESULT[s.result]?.(s) || [`${metres(s.total)} gitti, ${metres(s.left)} kaldı`, LIE_NAMES[s.result]];
+  const [note, title] = contestResult(s) || RESULT[s.result]?.(s) || [`${metres(s.total)} gitti, ${metres(s.left)} kaldı`, LIE_NAMES[s.result]];
   setTimeout(() => {
     Object.assign(f, { landed: true, note, title });
     if (s.result === 'holed') buzz([60, 40, 60, 40, 200]);
@@ -345,7 +403,7 @@ function banner(text) { $('banner').textContent = text || ''; $('banner').hidden
 
 function connect(room) {
   link = new Link({
-    hello: () => ({ t: 'join', room, name: store.get('name'), hand: store.get('hand'), token: store.get(`token.${room}`) }),
+    hello: () => ({ t: 'join', room, name: store.get('name'), hand: store.get('hand'), char, token: store.get(`token.${room}`) }),
     onStatus: (ok) => banner(ok ? '' : 'Bağlantı koptu, yeniden bağlanılıyor'),
     onMessage(m) {
       if (m.t === 'joined') { me = m; store.set(`token.${room}`, m.token); }
@@ -383,6 +441,7 @@ $('joinForm').addEventListener('submit', async (e) => {
   const room = $('code').value.trim().toUpperCase();
   store.set('name', $('name').value.trim());
   store.set('hand', new FormData(e.target).get('hand'));
+  store.set('char', char);
   document.activeElement?.blur();
   sound.unlock();
   goFullscreen();
@@ -407,7 +466,32 @@ const LEVEL_HINT = {
   normal: 'Rahat bir golf salınımı tam güç verir. Bileği döndürmek topu saptırır.',
   pro: 'Tam güç için hızlı salla. Küçük bir bilek dönüşü bile topu saptırır.',
 };
+// Seçilmemişse rastgele biri gelir ki ilk oyunda herkes aynı görünmesin.
+let char = CHARACTERS.find((c) => c.id === store.get('char'))?.id || CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
+const charBoxes = ['joinChar', 'setChar'].map((id) => {
+  $(id).replaceChildren(...CHARACTERS.map((c) => {
+    const l = document.createElement('label'), r = document.createElement('input'), i = document.createElement('img');
+    Object.assign(r, { type: 'radio', name: id, value: c.id });
+    Object.assign(i, { src: `/img/${c.id}.webp`, alt: '' });
+    l.append(r, i, c.name);
+    return l;
+  }));
+  $(id).addEventListener('change', (e) => {
+    store.set('char', char = e.target.value);
+    link?.send({ t: 'look', char });
+    paintChars();
+  });
+  return $(id);
+});
+function paintChars() { for (const b of charBoxes) b.querySelector(`[value=${char}]`).checked = true; }
+paintChars();
+
 function paintSettings() {
+  $('calBox').hidden = !sensor.ok || mode === 'touch';
+  $('calReset').hidden = !cal;
+  $('calHint').textContent = cal ? `Sana göre ayarlı: tam vuruş ${cal.full}°/sn, putt ${cal.putt}°/sn.`
+    : `${CAL_SWINGS} tam vuruş ve ${CAL_SWINGS} putt yap, güç senin salınımına göre ayarlansın.`;
+  $('lobbyCal').hidden = $('calBox').hidden;
   for (const [name, v] of [['level', level], ['mode', sensor.ok ? mode : 'touch']]) {
     const el = document.querySelector(`input[name=${name}][value=${v}]`);
     if (el) el.checked = true;

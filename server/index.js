@@ -27,7 +27,7 @@ const MOUNTS = [
 ];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 const ip = PUBLIC_URL ? null : await lanAddress();
@@ -67,7 +67,7 @@ function sendFile(req, res, file, vendor) {
       'Cache-Control': vendor ? 'public, max-age=86400' : 'no-cache', 'X-Content-Type-Options': 'nosniff',
     };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
-    if (ext === '.woff2' || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    if (ext === '.woff2' || ext === '.webp' || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       res.writeHead(200, { ...head, 'Content-Length': st.size });
       return fs.createReadStream(file).pipe(res);
     }
@@ -163,7 +163,8 @@ wss.on('connection', (ws) => {
       conn.send({ t: 'joined', id: player.id, token: player.token, room: r.code });
       conn.send(r.snapshot());
     },
-    round(m) { if (player || host) room.setSize(m.n); },
+    setup(m) { if (player || host) room.setup(m); },
+    look(m) { if (player) room.look(player, m.char); },
     start() { if (player || host) room.start(); },
     next() { if (player || host) room.next(); },
     skip() { if (host) room.skip(); },

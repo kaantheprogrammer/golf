@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SwingDetector, AxisGuard, toShot } from '../public/js/play/swing.js';
+import { SwingDetector, AxisGuard, LEVELS, calibrate, readCal, toShot } from '../public/js/play/swing.js';
 
 const D = Math.PI / 180;
 const mul = (a, b) => [
@@ -126,4 +126,21 @@ test('toShot: güç ve yüz sınırlanır, küçük bilek hatası affedilir', ()
   assert.equal(toShot({ speed: 5000, twist: 170 }, 'pro', false).power, 1.12);
   assert.equal(toShot({ speed: 5000, twist: 170 }, 'pro', false).face, 15);
   assert.ok(toShot({ speed: 800, twist: 24 }, 'easy', false).face < toShot({ speed: 800, twist: 24 }, 'pro', false).face);
+});
+
+test('kişisel ayar: oyuncunun kendi vuruşu %100, ayar puttu istenen güç olur', () => {
+  const cal = calibrate({ full: [620, 560, 900], putt: [70, 95, 80] }, 0.4);
+  assert.deepEqual(cal, { full: 620, putt: 200 }); // Ortanca: tek sert vuruş ayarı bozmaz
+  assert.equal(toShot({ speed: 620, twist: 0 }, 'normal', false, cal).power, 1);
+  assert.equal(toShot({ speed: 80, twist: 0 }, 'normal', true, cal).power, 0.4);
+  // Zorluk seviyeleri ayarla birlikte aynı oranda kayar
+  const ratio = (level) => toShot({ speed: 300, twist: 0 }, level, false, cal).power / toShot({ speed: 300, twist: 0 }, level, false).power;
+  for (const level of Object.keys(LEVELS)) near(ratio(level), 800 / 620, 0.001, level);
+  assert.equal(toShot({ speed: 800, twist: 0 }, 'normal', false, null).power, 1);
+});
+
+test('kişisel ayar: aşırı değerler sınırlanır, bozuk kayıt yok sayılır', () => {
+  assert.deepEqual(calibrate({ full: [150, 160, 170], putt: [600, 600, 600] }, 0.4), { full: 350, putt: 700 });
+  assert.deepEqual(readCal('{"full":620,"putt":200}'), { full: 620, putt: 200 });
+  for (const bad of [null, '', 'x', 'null', '{}', '{"full":0,"putt":200}', '{"full":"a","putt":200}']) assert.equal(readCal(bad), null);
 });

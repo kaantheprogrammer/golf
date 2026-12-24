@@ -27,6 +27,7 @@
       <label><input type="radio" name="hand" value="right" checked><span>Sağ</span></label>
       <label><input type="radio" name="hand" value="left"><span>Sol</span></label>
     </fieldset>
+    <fieldset class="chars"><legend>Karakterin</legend><div id="joinChar"></div></fieldset>
     <p id="joinError" class="error" role="alert" hidden></p>
     <button class="btn main">Katıl</button>
   </form>
@@ -37,9 +38,12 @@
   <header class="bar"><b id="lobbyCode" class="wide"></b><button class="link" data-open="settings">Ayarlar</button></header>
   <h1>Oyuncular</h1>
   <ul id="lobbyList" class="people"></ul>
-  <div id="lobbyRound" hidden></div>
+  <div id="lobbyPick" hidden></div>
   <div class="foot">
-    <button class="btn line" data-practice>Deneme vuruşu yap</button>
+    <div class="duo">
+      <button class="btn line" data-practice>Deneme vuruşu</button>
+      <button class="btn line" id="lobbyCal" hidden>Salınımı ayarla</button>
+    </div>
     <button class="btn main" id="start">Oyunu başlat</button>
   </div>
 </section>
@@ -51,7 +55,7 @@
     <h1 id="waitTitle"></h1>
   </div>
   <ul id="waitList" class="people"></ul>
-  <div id="waitRound" hidden></div>
+  <div id="waitPick" hidden></div>
   <div class="foot">
     <button class="btn line" data-practice>Deneme vuruşu yap</button>
     <button class="btn main" id="waitAct" hidden></button>
@@ -65,7 +69,7 @@
     <p class="hero num tight"><span id="dist"></span><small>m</small></p>
     <dl>
       <div><dt>Zemin</dt><dd id="lie"></dd></div>
-      <div><dt>Bayrak</dt><dd id="climb"></dd></div>
+      <div><dt id="climbName">Bayrak</dt><dd id="climb"></dd></div>
       <div><dt>Rüzgâr</dt><dd class="wind"><svg id="windArrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 9h-4v11h-4V11H6Z"/></svg><span id="wind" class="num"></span></dd></div>
     </dl>
   </div>
@@ -122,9 +126,18 @@
       <label><input type="radio" name="mode" value="touch"><span>Parmakla</span></label>
     </fieldset>
     <p class="hint" id="sensorHint"></p>
-    <div class="foot">
-      <button class="btn main">Tamam</button>
+    <fieldset class="seg cal" id="calBox" hidden>
+      <legend>Salınım ayarı</legend>
+      <p id="calHint"></p>
+      <div class="duo">
+        <button class="btn line" id="calStart" type="button">Ayarla</button>
+        <button class="btn line" id="calReset" type="button">Varsayılana dön</button>
+      </div>
+    </fieldset>
+    <fieldset class="chars"><legend>Karakterin</legend><div id="setChar"></div></fieldset>
+    <div class="duo">
       <button class="btn line" id="leave" type="button">Oyundan çık</button>
+      <button class="btn main">Tamam</button>
     </div>
   </form>
 </dialog>

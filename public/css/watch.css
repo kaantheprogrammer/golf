@@ -28,7 +28,7 @@ html, body { height: 100%; overflow: hidden; }
 
 #now { left: var(--gap); bottom: var(--gap); min-width: 25em; display: grid; gap: 3px; }
 #now .who { background: var(--board); padding: .5em .8em; display: flex; align-items: center; gap: .6em; }
-#now .who i { width: .95em; height: .95em; border-radius: 50%; background: var(--c); }
+#now .who .face { width: 2.7em; height: 2.7em; margin: -.25em 0; }
 #now .who b { font-size: 1.45em; line-height: 1.1; font-weight: 800; flex: 1; }
 #now dl { display: grid; grid-template-columns: 1.1fr 1fr 1.3fr; gap: 3px; }
 #now dl div { background: var(--board); padding: .4em .8em; }
@@ -64,7 +64,10 @@ html, body { height: 100%; overflow: hidden; }
 .people { width: 21em; display: grid; gap: 1.1em; }
 .people ul { list-style: none; padding: 0; display: grid; gap: 1px; background: var(--line); border-block: 1px solid var(--line); }
 .people li { display: flex; align-items: center; gap: .7em; min-height: 2.5em; font-weight: 700; font-size: 1.15em; background: var(--board); }
-.people li i { width: .85em; height: .85em; border-radius: 50%; background: var(--c); }
+.people li .face { width: 1.9em; height: 1.9em; }
+.people li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people ul:has(li:nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.people ul:has(li:nth-child(5)) li { font-size: 1em; gap: .45em; }
 .people li.empty { color: var(--soft); font-weight: 400; }
 body.playing #lobby { background: #06140eb3; pointer-events: auto; justify-content: center; }
 body.playing #lobby .people { display: none; }
@@ -78,7 +81,9 @@ body.playing #lobby .people { display: none; }
 #scorecard th small { display: block; font-size: .8em; font-weight: 400; white-space: nowrap; }
 #scorecard th.on { color: var(--ink); box-shadow: inset 0 3px var(--flag); }
 .cardFoot { display: flex; flex-wrap: wrap; align-items: start; gap: 1em 1.6em; }
-#scorecard .round { width: 21em; max-width: 100%; }
+#scorecard .pick { width: 26em; max-width: 100%; }
+#scorecard td.best { font-weight: 800; }
+#scorecard .best::before { content: ''; display: inline-block; width: .5em; height: .5em; margin-right: .4em; border-radius: 50%; background: var(--flag); }
 #scorecard th:first-child, #scorecard td:first-child { text-align: left; min-width: 10em; padding-left: 0; font-weight: 700; }
 #scorecard td i { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--c); margin-right: .55em; }
 #scorecard td:last-child { font-weight: 800; font-size: 1.15em; }

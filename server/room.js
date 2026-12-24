@@ -3,6 +3,8 @@
 import { randomBytes } from 'node:crypto';
 import { Course, HOLES, ROUND_SIZES } from '../public/shared/course.js';
 import { CLUBS, MAX_POWER, clubById } from '../public/shared/clubs.js';
+import { MODES, TRIES, isContest, shotValue, beats, bestOf } from '../public/shared/modes.js';
+import { characterId } from '../public/shared/characters.js';
 import { simulateShot, dropPoint, clubReach, powerFor, suggestClub } from '../public/shared/physics.js';
 
 export const MAX_PLAYERS = 8;
@@ -23,6 +25,9 @@ export class Room {
     this.viewers = new Set();
     this.phase = 'lobby'; // lobby | play | flight | holeEnd | gameEnd
     this.holeIndex = 0;
+    this.mode = 'stroke'; // Oynanan (ya da biten) oyunun türü
+    this.nextMode = 'stroke';
+    this.contests = {}; // Tür başına oynanan yarışma sayısı; delik buna göre değişir
     this.size = ROUND_SIZES[0]; // Sıradaki oyunun delik sayısı
     this.first = 0; // Sıradaki oyunun ilk deliği
     this.round = []; // Oynanan (ya da biten) oyunun delikleri, sırayla
@@ -53,7 +58,7 @@ export class Room {
     if (this.viewers.delete(conn)) this.broadcast();
   }
 
-  join(conn, { name, token, hand }) {
+  join(conn, { name, token, hand, char }) {
     let p = token && this.players.find((q) => q.token === token);
     if (p) {
       if (p.conn && p.conn !== conn) p.conn.replaced();
@@ -68,7 +73,7 @@ export class Room {
       p = {
         id: this.nextId++, token: randomBytes(12).toString('base64url'),
         color: COLORS.find((c) => !used.has(c)) || COLORS[0],
-        scores: HOLES.map(() => null), strokes: 0, done: false, away: false, ball: null,
+        scores: HOLES.map(() => null), tries: [], strokes: 0, done: false, away: false, ball: null, mark: null,
       };
       this.players.push(p);
       if (this.phase !== 'lobby') this.#tee(p);
@@ -76,6 +81,7 @@ export class Room {
     }
     p.name = String(name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || p.name || `Oyuncu ${p.id}`;
     p.hand = hand === 'left' ? 'left' : 'right';
+    p.char = characterId(char);
     p.conn = conn;
     p.away = false;
     if (this.phase === 'play') {
@@ -84,6 +90,11 @@ export class Room {
     }
     this.broadcast();
     return { player: p };
+  }
+
+  look(p, char) {
+    p.char = characterId(char);
+    this.broadcast();
   }
 
   dropPlayer(p, conn) {
@@ -110,15 +121,19 @@ export class Room {
   // --- Oyun akışı ---
 
   get waiting() { return this.phase === 'lobby' || this.phase === 'gameEnd'; }
+  get contest() { return isContest(this.mode); }
 
-  setSize(n) {
-    if (!this.waiting || !ROUND_SIZES.includes(n)) return;
-    this.size = n;
+  setup({ mode, n }) {
+    if (!this.waiting) return;
+    if (typeof mode === 'string' && Object.hasOwn(MODES, mode)) this.nextMode = mode;
+    if (ROUND_SIZES.includes(n)) this.size = n;
     this.broadcast();
   }
 
   // Kısa oyunlar kalınan yerden sürer, böylece art arda oynayanlar bütün sahayı görür.
   #upcoming() {
+    const { holes } = MODES[this.nextMode];
+    if (holes) return [holes[(this.contests[this.nextMode] ?? 0) % holes.length]];
     const from = this.size === HOLES.length ? 0 : this.first;
     return Array.from({ length: this.size }, (_, i) => (from + i) % HOLES.length);
   }
@@ -129,7 +144,9 @@ export class Room {
     if (!this.players.length) return;
     for (const p of this.players) { p.scores = HOLES.map(() => null); p.away = false; }
     this.round = this.#upcoming();
-    this.first = (this.round.at(-1) + 1) % HOLES.length;
+    this.mode = this.nextMode;
+    if (this.contest) this.contests[this.mode] = (this.contests[this.mode] ?? 0) + 1;
+    else this.first = (this.round.at(-1) + 1) % HOLES.length;
     this.#startHole(this.round[0]);
   }
 
@@ -159,6 +176,8 @@ export class Room {
     p.strokes = 0;
     p.done = false;
     p.ball = { x: 0, z: 0, surface: 'tee' };
+    p.tries = [];
+    p.mark = null; // Yarışmada en iyi vuruşun durduğu yer
   }
 
   #distance(p) { return this.course.distToPin(p.ball.x, p.ball.z); }
@@ -175,14 +194,25 @@ export class Room {
       if (here.length) this.#endHole();
       return;
     }
+    const p = this.contest ? this.#nextInContest(open) : this.#nextInHole(open);
+    this.turn = p.id;
+    this.#prepare(p, suggestClub(p.ball.surface, this.#distance(p)));
+    this.#watchTurn();
+  }
+
+  #nextInHole(open) {
     // Önce tee vuruşları (önceki delikte iyi olan önce), sonra çukura en uzak olan.
     const prev = this.round[this.round.indexOf(this.holeIndex) - 1];
     const honor = (p) => p.scores[prev] ?? 99;
     const onTee = open.filter((p) => p.strokes === 0).sort((a, b) => honor(a) - honor(b) || a.id - b.id);
-    const p = onTee[0] || open.sort((a, b) => this.#distance(b) - this.#distance(a))[0];
-    this.turn = p.id;
-    this.#prepare(p, suggestClub(p.ball.surface, this.#distance(p)));
-    this.#watchTurn();
+    return onTee[0] || open.sort((a, b) => this.#distance(b) - this.#distance(a))[0];
+  }
+
+  // Hakkı çok kalan önce; eşitse geride olan önce vurur, lider sona kalır.
+  #nextInContest(open) {
+    const best = (p) => bestOf(this.mode, p.tries);
+    return open.sort((a, b) => a.tries.length - b.tries.length
+      || beats(this.mode, best(a), best(b)) - beats(this.mode, best(b), best(a)) || a.id - b.id)[0];
   }
 
   #prepare(p, club, keepAim = false) {
@@ -290,6 +320,22 @@ export class Room {
   }
 
   #land(p, res, from) {
+    if (this.contest) this.#landTry(p, res); else this.#landStroke(p, res, from);
+    this.phase = 'play';
+    this.shot = null;
+    this.#nextTurn();
+    this.broadcast();
+  }
+
+  #landTry(p, res) {
+    const holed = res.result === 'holed', { x, z } = holed ? this.course.pin : res.end;
+    const v = shotValue(this.mode, { ...res, left: holed ? 0 : this.course.distToPin(x, z) });
+    if (beats(this.mode, v, bestOf(this.mode, p.tries))) p.mark = { x, z, surface: res.result };
+    p.tries.push(v);
+    p.done = p.tries.length >= TRIES;
+  }
+
+  #landStroke(p, res, from) {
     const limit = this.course.hole.par + 5;
     if (res.result === 'holed') {
       p.done = true;
@@ -305,15 +351,12 @@ export class Room {
     }
     if (!p.done && p.strokes >= limit) { p.done = true; p.strokes = limit; }
     if (p.done) p.scores[this.holeIndex] = p.strokes;
-    this.phase = 'play';
-    this.shot = null;
-    this.#nextTurn();
-    this.broadcast();
   }
 
   #endHole() {
-    this.phase = 'holeEnd';
     clearTimeout(this.timer);
+    this.phase = this.contest ? 'gameEnd' : 'holeEnd';
+    if (this.contest) return;
     this.timer = setTimeout(() => this.next(), this.timing.holeEnd);
     this.timer.unref?.();
   }
@@ -324,10 +367,13 @@ export class Room {
     return {
       t: 'state', room: this.code, phase: this.phase, hole: this.holeIndex, wind: this.wind,
       turn: this.turn, ctx: this.ctx, armed: this.armed, viewers: this.viewers.size,
-      round: this.round, upcoming: this.waiting ? this.#upcoming() : null,
+      mode: this.mode, round: this.round,
+      upcoming: this.waiting ? { mode: this.nextMode, size: this.size, holes: this.#upcoming() } : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, color: p.color, hand: p.hand, on: !!p.conn, away: p.away,
-        strokes: p.strokes, scores: p.scores, done: p.done, ball: p.ball,
+        id: p.id, name: p.name, color: p.color, hand: p.hand, char: p.char, on: !!p.conn, away: p.away,
+        strokes: p.strokes, scores: p.scores, tries: p.tries, done: p.done,
+        // Yarışmada bekleyenlerin en iyi vuruşu sahada işaret olarak durur.
+        ball: this.contest && p.id !== this.turn ? p.mark : p.ball,
       })),
     };
   }

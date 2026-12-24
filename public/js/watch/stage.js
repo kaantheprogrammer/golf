@@ -5,9 +5,11 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { Course, HOLES, BALL_RADIUS } from '../../shared/course.js';
 import { clubById } from '../../shared/clubs.js';
+import { isContest } from '../../shared/modes.js';
 import { simulateShot } from '../../shared/physics.js';
 import { buildTerrain, buildSky, SUN, HAZE } from './terrain.js';
-import { buildTrees, Tufts, Flag, Golfer } from './props.js';
+import { buildTrees, Tufts, Flag } from './props.js';
+import { Golfer } from './golfer.js';
 import * as sound from '../sound.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -147,7 +149,7 @@ export class Stage {
     const inPlay = s.phase === 'play' || s.phase === 'flight';
     const seen = new Set();
     for (const p of s.players) {
-      if (!p.ball || !inPlay || p.done || (p.strokes === 0 && p.id !== s.turn)) continue;
+      if (!p.ball || !inPlay || (p.done && !isContest(s.mode)) || (p.strokes === 0 && p.id !== s.turn)) continue;
       seen.add(p.id);
       let b = this.balls.get(p.id);
       if (!b) {
