@@ -70,11 +70,15 @@ body.playing #lobby { background: #06140eb3; pointer-events: auto; justify-conte
 body.playing #lobby .people { display: none; }
 
 /* Skor kartı */
-#scorecard { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 94vw; background: var(--board); border: 6px solid var(--pine); border-radius: calc(var(--r) + 4px); padding: 1.8em 2.2em; display: grid; gap: 1.3em; justify-items: start; z-index: 9; }
+#scorecard { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 94vw; max-height: 94dvh; overflow: auto; background: var(--board); border: 6px solid var(--pine); border-radius: calc(var(--r) + 4px); padding: 1.8em 2.2em; display: grid; gap: 1.3em; justify-items: start; z-index: 9; }
 #scorecard h1 { font-size: 2.3em; line-height: 1; font-weight: 800; font-stretch: 112%; }
 #scorecard table { border-collapse: collapse; font-size: 1.2em; }
 #scorecard th, #scorecard td { padding: .5em .8em; text-align: center; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-#scorecard th { font-weight: 600; color: var(--soft); font-size: .85em; }
+#scorecard th { font-weight: 600; color: var(--soft); font-size: .85em; vertical-align: bottom; }
+#scorecard th small { display: block; font-size: .8em; font-weight: 400; white-space: nowrap; }
+#scorecard th.on { color: var(--ink); box-shadow: inset 0 3px var(--flag); }
+.cardFoot { display: flex; flex-wrap: wrap; align-items: start; gap: 1em 1.6em; }
+#scorecard .round { width: 21em; max-width: 100%; }
 #scorecard th:first-child, #scorecard td:first-child { text-align: left; min-width: 10em; padding-left: 0; font-weight: 700; }
 #scorecard td i { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: var(--c); margin-right: .55em; }
 #scorecard td:last-child { font-weight: 800; font-size: 1.15em; }
@@ -95,6 +99,12 @@ body.playing #lobby .people { display: none; }
   .scan { grid-template-columns: 1fr; gap: 1em; margin: 1em 0; }
   .scan img { width: 9.5em; }
   .scan ol { max-width: none; gap: .3em; }
+  #scorecard { padding: 1.2em 1em; }
+  #scorecard table { font-size: 1em; }
+  #scorecard th, #scorecard td { padding: .45em .1em; }
+  #scorecard th:first-child, #scorecard td:first-child { min-width: 0; max-width: 6.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #scorecard .sum, #scorecard th small { display: none; }
+  #scorecard .sc { min-width: 1.5em; height: 1.5em; }
 }
 @media (max-width: 900px) and (min-aspect-ratio: 1/1) {
   #map, #board { display: none; }

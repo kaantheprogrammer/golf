@@ -163,6 +163,7 @@ wss.on('connection', (ws) => {
       conn.send({ t: 'joined', id: player.id, token: player.token, room: r.code });
       conn.send(r.snapshot());
     },
+    round(m) { if (player || host) room.setSize(m.n); },
     start() { if (player || host) room.start(); },
     next() { if (player || host) room.next(); },
     skip() { if (host) room.skip(); },

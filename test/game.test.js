@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Course, HOLES } from '../public/shared/course.js';
+import { Course, HOLES, ROUND_SIZES } from '../public/shared/course.js';
 import { CLUBS, clubById } from '../public/shared/clubs.js';
-import { simulateShot, dropPoint, clubReach, powerFor } from '../public/shared/physics.js';
+import { simulateShot, dropPoint, clubReach, powerFor, suggestClub } from '../public/shared/physics.js';
 import { Room } from '../server/room.js';
 
 const courses = HOLES.map((_, i) => new Course(i));
@@ -63,6 +63,48 @@ test('her sopa, güç ve yönde simülasyon sonlu ve geçerli', () => {
     assert.ok(r.path.every(Number.isFinite));
     assert.ok(r.duration < 46);
   }
+});
+
+test('saha: su her yerde kıyıdan alçakta, göller birbirine karışmaz', () => {
+  for (const c of courses) {
+    const [x0, x1, z0, z1] = c.hole.bounds;
+    for (let x = x0; x <= x1; x += 3) for (let z = z0; z <= z1; z += 3) {
+      const d = c.sdWater(x, z);
+      if (d > 20) continue;
+      const gap = c.heightAt(x, z) - c.waterLevelAt(x, z);
+      if (d < -2) assert.ok(gap < 0, `${c.hole.name} (${x},${z}) göl içinde kara: ${gap}`);
+      // Su yüzeyi kıyıdan yaklaşık 3 m taşarak çizilir; daha uzaktaki çukurlar kuru görünür.
+      if (d > 1 && d < 5) assert.ok(gap > 0, `${c.hole.name} (${x},${z}) kıyı suyun altında: ${gap}`);
+      assert.ok(Math.abs(c.heightAt(x + 0.1, z) - c.heightAt(x, z)) < 0.2, `${c.hole.name} (${x},${z}) zeminde basamak var`);
+    }
+  }
+});
+
+// Önerilen sopa, nişan ve gücü kusursuz uygulayan oyuncu.
+test('önerilen vuruşlarla her delik cezasız ve makul skorla biter', () => {
+  for (const c of courses) {
+    let ball = { x: 0, z: 0, surface: 'tee' }, strokes = 0, res;
+    do {
+      const dist = c.distToPin(ball.x, ball.z), club = suggestClub(ball.surface, dist);
+      const climb = c.pin.y - c.heightAt(ball.x, ball.z);
+      const power = powerFor(club, ball.surface, Math.max(0.3, dist + (club.putter ? climb * 14 + 0.4 : climb)));
+      const aim = c.defaultAim(ball.x, ball.z, clubReach(club, ball.surface));
+      res = simulateShot({ course: c, from: ball, surface: ball.surface, club, power, aim, seed: ++strokes });
+      assert.ok(res.result !== 'water' && res.result !== 'out', `${c.hole.name} ${strokes}. vuruş: ${res.result}`);
+      ball = { ...res.end, surface: res.result };
+    } while (res.result !== 'holed' && strokes < 12);
+    assert.ok(strokes <= c.hole.par + 1, `${c.hole.name}: ${strokes} vuruş`);
+  }
+});
+
+test('ada green: adayı aşıp suya düşen top adaya değil tee tarafına bırakılır', () => {
+  const c = courses.find((q) => q.hole.island), from = { x: 0, z: 0 };
+  const res = simulateShot({ course: c, from, surface: 'tee', club: clubById('7i'), power: 1, aim: 0.03 });
+  assert.equal(res.result, 'water');
+  assert.ok(res.end.z < c.hole.green.z, 'top adayı aştı');
+  const d = dropPoint(c, res.lastDry, from);
+  assert.ok(d.z > c.hole.green.z + c.hole.green.rz + 10, `bırakılan yer ${d.z}`);
+  assert.ok(!['water', 'out', 'sand'].includes(c.surfaceAt(d.x, d.z)));
 });
 
 // --- Oda ---
@@ -159,5 +201,65 @@ test('oda: vuruş sınırına ulaşan topu kaldırır, bozuk girdi yok sayılır
   for (let i = 0; i < 8; i++) { room.club(A, 'pt'); room.swing(A, { power: 0.03, face: 0 }); await wait(10); }
   assert.equal(room.phase, 'holeEnd');
   assert.equal(A.scores[0], 8);
+  room.destroy();
+});
+
+// Deliği herkes için bitirip sıradakine geçer.
+function finishHole(room) {
+  for (const p of room.players) { p.done = true; p.scores[room.holeIndex] = 4; }
+  room.phase = 'holeEnd';
+  room.next();
+}
+
+test('oda: seçilen sayıda delik oynanır, sonraki kısa oyun kaldığı yerden sürer', () => {
+  const room = quickRoom(), a = phone();
+  room.join(a, { name: 'A' });
+  assert.deepEqual(a.state().upcoming, [0, 1, 2]);
+  const played = [];
+  const playRound = () => {
+    room.start();
+    assert.equal(a.state().upcoming, null);
+    const holes = [];
+    while (room.phase !== 'gameEnd') { holes.push(room.holeIndex); finishHole(room); }
+    assert.deepEqual(holes, a.state().round);
+    played.push(holes);
+  };
+  playRound();
+  room.setSize(6);
+  playRound();
+  playRound();
+  room.setSize(9);
+  playRound();
+  assert.deepEqual(played, [[0, 1, 2], [3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6, 7, 8]]);
+  room.destroy();
+});
+
+test('oda: delik sayısı oyun sürerken ya da geçersiz değerle değişmez', () => {
+  const room = quickRoom();
+  room.join(phone(), { name: 'A' });
+  for (const n of [0, 4, 99, '6', NaN, null]) room.setSize(n);
+  assert.equal(room.size, ROUND_SIZES[0]);
+  room.start();
+  room.setSize(9);
+  assert.equal(room.size, ROUND_SIZES[0]);
+  assert.equal(room.round.length, ROUND_SIZES[0]);
+  room.destroy();
+});
+
+test('oda: başa dönen oyunda ilk vuruş sırası oynanan önceki deliğe göre', () => {
+  const room = quickRoom();
+  const A = room.join(phone(), { name: 'A' }).player, B = room.join(phone(), { name: 'B' }).player;
+  room.setSize(6);
+  room.first = 6; // 7, 8, 9, 1, 2, 3
+  room.start();
+  assert.equal(room.turn, A.id);
+  finishHole(room);
+  finishHole(room);
+  for (const p of [A, B]) p.done = true;
+  A.scores[8] = 5; B.scores[8] = 3;
+  room.phase = 'holeEnd';
+  room.next();
+  assert.equal(room.holeIndex, 0);
+  assert.equal(room.turn, B.id);
   room.destroy();
 });

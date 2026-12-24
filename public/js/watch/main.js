@@ -2,6 +2,7 @@ import { Link } from '../net.js';
 import { HOLES } from '../../shared/course.js';
 import { clubById } from '../../shared/clubs.js';
 import { LIE_NAMES, pct, metres, relText, relClass, totalRel, totalStrokes } from '../text.js';
+import { roundPicker } from '../round.js';
 import * as sound from '../sound.js';
 import { Stage } from './stage.js';
 import { HoleMap } from './map.js';
@@ -64,6 +65,8 @@ const link = new Link({
 
 // --- Arayüz ---
 
+const pickers = ['lobbyRound', 'cardRound'].map((id) => roundPicker($(id), (n) => link.send({ t: 'round', n })));
+
 const current = () => state.players.find((p) => p.id === state.turn);
 
 function paintWind() {
@@ -78,6 +81,7 @@ function render() {
   $('btnCode').hidden = phase === 'lobby';
   $('btnCode').textContent = showCode ? 'Kodu gizle' : `Kod ${state.room}`;
   $('btnSkip').hidden = phase !== 'play' || !view?.hostKey || state.players.length < 2;
+  for (const paint of pickers) paint(view?.hostKey ? state.upcoming : null);
   renderCard();
 
   if (phase === 'lobby') {
@@ -149,20 +153,24 @@ function renderCard() {
   $('cardTitle').textContent = !end ? `${state.hole + 1}. delik tamamlandı`
     : list.length < 2 ? 'Oyun bitti' : winners.length > 1 ? `${winners.map((p) => p.name).join(' ve ')} berabere` : `${winners[0].name} kazandı`;
   const tr = el('tr');
-  tr.append(el('th', '', 'Oyuncu'), ...HOLES.map((h, i) => el('th', '', `${i + 1} (par ${h.par})`)), el('th', '', 'Vuruş'), el('th', '', 'Skor'));
+  tr.append(el('th', '', 'Oyuncu'), ...state.round.map((i) => {
+    const th = el('th', i === state.hole && !end ? 'on' : '', i + 1);
+    th.append(el('small', '', `Par ${HOLES[i].par}`));
+    return th;
+  }), el('th', 'sum', 'Vuruş'), el('th', '', 'Skor'));
   head.replaceChildren(tr);
   body.replaceChildren(...list.map((p) => {
     const r = el('tr'), n = el('td'), rel = totalRel(p.scores);
     r.style.setProperty('--c', p.color);
     n.append(el('i'), p.name);
-    r.append(n, ...HOLES.map((h, i) => {
+    r.append(n, ...state.round.map((i) => {
       const td = el('td'), s = p.scores[i];
-      td.append(s === null ? '–' : el('span', `sc ${relClass(s - h.par)}`, s));
+      td.append(s === null ? '–' : el('span', `sc ${relClass(s - HOLES[i].par)}`, s));
       return td;
-    }), el('td', '', totalStrokes(p.scores) || '–'), el('td', `rel ${relClass(rel)}`, relText(rel)));
+    }), el('td', 'sum', totalStrokes(p.scores) || '–'), el('td', `rel ${relClass(rel)}`, relText(rel)));
     return r;
   }));
-  $('cardNext').textContent = end ? 'Yeniden oyna' : state.hole + 1 < HOLES.length ? 'Sıradaki delik' : 'Sonuçları göster';
+  $('cardNext').textContent = end ? 'Yeniden oyna' : state.hole !== state.round.at(-1) ? 'Sıradaki delik' : 'Sonuçları göster';
   $('cardNext').hidden = !view?.hostKey;
 }
 

@@ -1,7 +1,7 @@
 // Zemin, su ve gökyüzü. Zemin renkleri doku yerine shader'da, course.js'teki
 // aynı uzaklık fonksiyonlarıyla hesaplanır: her mesafede keskin, fizikle birebir.
 import * as THREE from 'three';
-import { OUT_MARGIN } from '../../shared/course.js';
+import { OUT_MARGIN, ISLAND } from '../../shared/course.js';
 
 export const SUN = new THREE.Vector3(-0.52, 0.56, 0.38).normalize();
 export const HAZE = new THREE.Color('#cfe3e6');
@@ -32,11 +32,13 @@ function sdfSource(hole) {
     const b = hole.line[i + 1];
     return `sdS(p, vec2(${f(a[0])},${f(a[1])}), vec2(${f(b[0])},${f(b[1])}), ${f(a[2])}, ${f(b[2])})`;
   });
+  let water = hole.water.length ? `${min(hole.water.map(e))} + wob(p*.7, .4)*1.4` : '1e4';
+  if (hole.island) water = `max(${water}, ${f(ISLAND)} - dGreen(p))`;
   return `
 float dGreen(vec2 p){ return ${e(hole.green)} + wob(p, 1.3)*.9; }
 float dFair(vec2 p){ return ${min(segs)} + wob(p*.5, 4.1)*2.2; }
 float dBunk(vec2 p){ return ${min(hole.bunkers.map(e))} + wob(p*2.2, 2.2)*.5; }
-float dWater(vec2 p){ return ${hole.water.length ? `${min(hole.water.map(e))} + wob(p*.7, .4)*1.4` : '1e4'}; }
+float dWater(vec2 p){ return ${water}; }
 float dTee(vec2 p){ vec2 q = abs(p) - vec2(4., 5.5); return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }`;
 }
 

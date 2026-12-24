@@ -1,6 +1,6 @@
 // Top fiziği: uçuş (sürüklenme + Magnus), sekme, yuvarlanma, çukur.
 // Sunucu bir vuruşu baştan sona hesaplar, ekranlara hazır yörünge gönderir.
-import { BALL_RADIUS, CUP_RADIUS, mulberry32 } from './course.js';
+import { BALL_RADIUS, CUP_RADIUS, ISLAND, mulberry32 } from './course.js';
 import { CLUBS, lieFactor } from './clubs.js';
 
 const G = 9.81;
@@ -167,7 +167,7 @@ export function simulateShot({ course, from, surface, club, power, aim, face = 0
       const ground = course.heightAt(x, z);
       const s = course.surfaceAt(x, z);
       if (s === 'water') {
-        const level = course.hole.water[0].level;
+        const level = course.waterLevelAt(x, z);
         if (y <= level + BALL_RADIUS || (rolling && ground < level)) {
           result = 'water'; y = level;
           if (carry === null) carry = Math.hypot(x - from.x, z - from.z);
@@ -198,11 +198,13 @@ export function simulateShot({ course, from, surface, club, power, aim, face = 0
 }
 
 // Suya giden top: kıyıdan, vuruşun geldiği yöne doğru kuru ve düz bir noktaya bırakılır.
+// Adayı aşan top adaya bırakılmaz, yoksa ıskalamak ödül olur.
 export function dropPoint(course, lastDry, from) {
   const dx = from.x - lastDry.x, dz = from.z - lastDry.z, len = Math.hypot(dx, dz) || 1;
   for (let d = 2.5; d < len; d += 1) {
     const x = lastDry.x + (dx / len) * d, z = lastDry.z + (dz / len) * d;
     const s = course.surfaceAt(x, z);
+    if (course.hole.island && course.sdGreen(x, z) < ISLAND + 1) continue;
     if (s !== 'water' && s !== 'out' && s !== 'sand' && course.normalAt(x, z)[1] > 0.97) return { x, z };
   }
   return { x: from.x, z: from.z };

@@ -12,7 +12,9 @@ npm start
 1. Bilgisayarda `http://localhost:8080` adresini aç, **Yeni oyun aç** de.
 2. Telefonu aynı Wi-Fi ağına bağla, ekrandaki QR kodu okut.
 3. Tarayıcı güvenlik uyarısı verirse **Gelişmiş → siteye ilerle** de. Hareket sensörü yalnızca HTTPS'te çalıştığı için sunucu yerel ağa özel bir sertifika üretir; uyarı bundan gelir.
-4. Adını yaz, katıl, oyunu başlat.
+4. Adını yaz, katıl, 3, 6 ya da 9 delik seç, oyunu başlat.
+
+Sahada 9 delik var (par 35). Kısa oyunlar kalınan yerden sürer: 3 delik oynayıp yeniden başlatınca 4, 5 ve 6. delikler gelir.
 
 Telefon sayfaya ulaşamıyorsa Windows Güvenlik Duvarı'nda Node.js'in 8443 portuna izin ver.
 
@@ -32,7 +34,7 @@ Telefon sayfaya ulaşamıyorsa Windows Güvenlik Duvarı'nda Node.js'in 8443 por
 | `public/js/play/swing.js` | Jiroskop verisinden vuruş algılama ve zorluk ayarları |
 | `public/js/watch/` | Three.js sahnesi, kameralar, skor tabelası |
 
-Yeni delik eklemek için `public/shared/course.js` içindeki `HOLES` listesine bir kayıt eklemek yeterli. Zemin renkleri `public/js/watch/terrain.js` içinde aynı formüllerin GLSL karşılığıyla çizilir; `wobble` ya da `sd*` fonksiyonlarını değiştirirsen iki yeri birlikte güncelle.
+Yeni delik eklemek için `public/shared/course.js` içindeki `HOLES` listesine bir kayıt ekle; yükselti, ağaç sıklığı ve ada green gibi isteğe bağlı alanlar listenin başında açıklanır. Oyun uzunlukları `ROUND_SIZES` listesindedir. `npm test` yeni deliğin oynanabilir olduğunu da denetler. Zemin renkleri `public/js/watch/terrain.js` içinde aynı formüllerin GLSL karşılığıyla çizilir; `wobble` ya da `sd*` fonksiyonlarını değiştirirsen iki yeri birlikte güncelle.
 
 ## İnternete açmak
 

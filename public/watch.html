@@ -54,6 +54,7 @@
   <div class="card people">
     <h2>Oyuncular</h2>
     <ul id="players"></ul>
+    <div id="lobbyRound" hidden></div>
     <button class="btn main" id="start" disabled>Oyunu başlat</button>
   </div>
 </main>
@@ -61,7 +62,10 @@
 <div id="scorecard" hidden>
   <h1 id="cardTitle"></h1>
   <table><thead></thead><tbody></tbody></table>
-  <button class="btn main" id="cardNext"></button>
+  <div class="cardFoot">
+    <button class="btn main" id="cardNext"></button>
+    <div id="cardRound" hidden></div>
+  </div>
 </div>
 
 <nav id="tools">

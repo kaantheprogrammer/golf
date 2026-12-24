@@ -2,6 +2,7 @@ import { Link } from '../net.js';
 import { HOLES } from '../../shared/course.js';
 import { CLUBS, clubById } from '../../shared/clubs.js';
 import { LIE_NAMES, pct, metres, relText, totalRel, relClass } from '../text.js';
+import { roundPicker } from '../round.js';
 import * as sound from '../sound.js';
 import { SwingDetector, AxisGuard, LEVELS, toShot } from './swing.js';
 
@@ -230,6 +231,8 @@ const player = () => state?.players.find((p) => p.id === me?.id);
 const myTurn = () => state?.phase === 'play' && state.turn === me?.id && !flight;
 const nameOf = (id) => state.players.find((p) => p.id === id)?.name || '';
 
+const pickers = ['lobbyRound', 'waitRound'].map((id) => roundPicker($(id), (n) => link.send({ t: 'round', n })));
+
 function show(screen) { document.body.dataset.screen = screen; }
 
 function row(p, right, cls) {
@@ -248,6 +251,7 @@ function render() {
   const p = player();
   if (!p) return;
   const hole = HOLES[state.hole];
+  for (const paint of pickers) paint(state.upcoming);
   const holeText = `${state.hole + 1}. delik, ${hole.name} · Par ${hole.par}`;
 
   if (state.phase === 'lobby') {
@@ -290,7 +294,7 @@ function render() {
     const s = p.scores[state.hole];
     note = 'Delik bitti';
     title = s === null ? 'Sıradaki deliğe geçiliyor' : relText(s - hole.par, true);
-    act.textContent = state.hole + 1 < HOLES.length ? 'Sıradaki delik' : 'Sonuçları göster';
+    act.textContent = state.hole !== state.round.at(-1) ? 'Sıradaki delik' : 'Sonuçları göster';
     act.onclick = () => link.send({ t: 'next' }); act.hidden = false;
   } else if (flight) {
     note = flight.landed ? flight.note : 'Ekrana bak';

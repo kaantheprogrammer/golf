@@ -45,6 +45,9 @@ input:not([type=radio]) { width: 100%; height: 56px; padding: 0 16px; border: 0;
 .people .off { opacity: .55; }
 .people em { font-style: normal; font-weight: 500; color: var(--soft); }
 
+/* Koyu zeminde delik seçimi */
+.round { --pick: var(--pine-2); --pick-ink: var(--board); --picked: var(--board); --picked-ink: var(--ink); --pick-note: #c3d5ca; }
+
 /* Vuruş hazırlığı */
 .turn { gap: 16px; }
 .dist { display: flex; align-items: center; gap: 18px; }

@@ -1,7 +1,7 @@
 // Bir oyun odası: oyuncular, sıra, vuruş ve skor. Tek doğru kaynak burasıdır;
 // telefon yalnızca niyet (nişan, sopa, vuruş) gönderir.
 import { randomBytes } from 'node:crypto';
-import { Course, HOLES } from '../public/shared/course.js';
+import { Course, HOLES, ROUND_SIZES } from '../public/shared/course.js';
 import { CLUBS, MAX_POWER, clubById } from '../public/shared/clubs.js';
 import { simulateShot, dropPoint, clubReach, powerFor, suggestClub } from '../public/shared/physics.js';
 
@@ -23,6 +23,9 @@ export class Room {
     this.viewers = new Set();
     this.phase = 'lobby'; // lobby | play | flight | holeEnd | gameEnd
     this.holeIndex = 0;
+    this.size = ROUND_SIZES[0]; // Sıradaki oyunun delik sayısı
+    this.first = 0; // Sıradaki oyunun ilk deliği
+    this.round = []; // Oynanan (ya da biten) oyunun delikleri, sırayla
     this.wind = { x: 0, z: 0, speed: 0 };
     this.turn = null;
     this.ctx = null;
@@ -106,17 +109,34 @@ export class Room {
 
   // --- Oyun akışı ---
 
+  get waiting() { return this.phase === 'lobby' || this.phase === 'gameEnd'; }
+
+  setSize(n) {
+    if (!this.waiting || !ROUND_SIZES.includes(n)) return;
+    this.size = n;
+    this.broadcast();
+  }
+
+  // Kısa oyunlar kalınan yerden sürer, böylece art arda oynayanlar bütün sahayı görür.
+  #upcoming() {
+    const from = this.size === HOLES.length ? 0 : this.first;
+    return Array.from({ length: this.size }, (_, i) => (from + i) % HOLES.length);
+  }
+
   start() {
-    if (this.phase !== 'lobby' && this.phase !== 'gameEnd') return;
+    if (!this.waiting) return;
     this.players = this.players.filter((p) => p.conn);
     if (!this.players.length) return;
     for (const p of this.players) { p.scores = HOLES.map(() => null); p.away = false; }
-    this.#startHole(0);
+    this.round = this.#upcoming();
+    this.first = (this.round.at(-1) + 1) % HOLES.length;
+    this.#startHole(this.round[0]);
   }
 
   next() {
     if (this.phase !== 'holeEnd') return;
-    if (this.holeIndex + 1 < HOLES.length) this.#startHole(this.holeIndex + 1);
+    const next = this.round[this.round.indexOf(this.holeIndex) + 1];
+    if (next !== undefined) this.#startHole(next);
     else {
       this.phase = 'gameEnd';
       clearTimeout(this.timer);
@@ -156,8 +176,8 @@ export class Room {
       return;
     }
     // Önce tee vuruşları (önceki delikte iyi olan önce), sonra çukura en uzak olan.
-    const prev = this.holeIndex > 0 ? this.holeIndex - 1 : null;
-    const honor = (p) => (prev === null || p.scores[prev] === null ? 99 : p.scores[prev]);
+    const prev = this.round[this.round.indexOf(this.holeIndex) - 1];
+    const honor = (p) => p.scores[prev] ?? 99;
     const onTee = open.filter((p) => p.strokes === 0).sort((a, b) => honor(a) - honor(b) || a.id - b.id);
     const p = onTee[0] || open.sort((a, b) => this.#distance(b) - this.#distance(a))[0];
     this.turn = p.id;
@@ -304,6 +324,7 @@ export class Room {
     return {
       t: 'state', room: this.code, phase: this.phase, hole: this.holeIndex, wind: this.wind,
       turn: this.turn, ctx: this.ctx, armed: this.armed, viewers: this.viewers.size,
+      round: this.round, upcoming: this.waiting ? this.#upcoming() : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, hand: p.hand, on: !!p.conn, away: p.away,
         strokes: p.strokes, scores: p.scores, done: p.done, ball: p.ball,

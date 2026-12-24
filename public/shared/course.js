@@ -7,7 +7,13 @@
 export const CUP_RADIUS = 0.16; // Gerçeğinden büyük: telefonla putt atmak için pay.
 export const BALL_RADIUS = 0.0215;
 export const OUT_MARGIN = 70; // Saha dışında çizilen görsel pay.
+export const ISLAND = 4.5; // Ada green'in kenarından kıyıya kalan şerit.
+export const ROUND_SIZES = [3, 6, 9]; // Bir oyunda seçilebilen delik sayıları.
 
+// İsteğe bağlı alanlar: rise = tee'den green'e yükselti (m, eksi ise iniş),
+// woods = ağaç sıklığı çarpanı, gap = fairway ile ağaçlar arasındaki boşluk (m),
+// island = green gölün ortasında bir ada.
+// Aynı delikteki göllerin kıyıları arasında en az 17 m olmalı (heightAt bunu varsayar).
 export const HOLES = [
   {
     name: 'Çamlık',
@@ -57,6 +63,114 @@ export const HOLES = [
     ],
     water: [{ x: 14, z: -393, rx: 52, rz: 17, rot: 0.08 }],
     bounds: [-85, 95, -485, 22],
+  },
+  {
+    name: 'Ada',
+    par: 3,
+    seed: 58,
+    relief: 1.0,
+    line: [[0, -38, 10], [1, -70, 10]],
+    green: { x: 4, z: -125, rx: 15, rz: 17, rot: 0.1, tilt: [0.008, 0.012] },
+    pin: [3, -130],
+    bunkers: [
+      { x: 20, z: -74, rx: 5, rz: 3.5, rot: 0.3 },
+      { x: -8, z: -176, rx: 9, rz: 4, rot: -0.1 },
+    ],
+    water: [{ x: 4, z: -125, rx: 44, rz: 37, rot: 0.1 }],
+    island: true,
+    bounds: [-75, 82, -200, 22],
+  },
+  {
+    name: 'Dar Boğaz',
+    par: 4,
+    seed: 71,
+    relief: 1.3,
+    woods: 1.7,
+    gap: 5,
+    line: [[0, -50, 10], [-6, -140, 11], [4, -225, 12], [2, -262, 11]],
+    green: { x: 3, z: -292, rx: 13, rz: 12, rot: 0.3, tilt: [0.012, 0.014] },
+    pin: [1, -295],
+    bunkers: [
+      { x: 21, z: -212, rx: 4.5, rz: 8, rot: 0.1 },
+      { x: -14, z: -290, rx: 4, rz: 6.5, rot: 0.2 },
+      { x: 19, z: -286, rx: 4, rz: 5.5, rot: -0.2 },
+    ],
+    water: [],
+    bounds: [-60, 65, -345, 22],
+  },
+  {
+    name: 'Yokuş',
+    par: 4,
+    seed: 86,
+    relief: 1.3,
+    rise: 13,
+    line: [[0, -55, 13], [6, -150, 17], [-22, -225, 18], [-66, -272, 14]],
+    green: { x: -90, z: -292, rx: 14, rz: 12, rot: -0.7, tilt: [0.014, -0.012] },
+    pin: [-92, -295],
+    bunkers: [
+      { x: -34, z: -172, rx: 8, rz: 5, rot: -0.6 },
+      { x: 22, z: -236, rx: 5.5, rz: 9, rot: -0.4 },
+      { x: -72, z: -300, rx: 5, rz: 4, rot: -0.3 },
+      { x: -101, z: -276, rx: 4, rz: 6, rot: -0.7 },
+    ],
+    water: [],
+    bounds: [-155, 70, -345, 22],
+  },
+  {
+    name: 'Kumluk',
+    par: 3,
+    seed: 102,
+    relief: 0.9,
+    rise: -7,
+    line: [[0, -48, 9], [0, -74, 10]],
+    green: { x: 1, z: -93, rx: 11, rz: 11.5, rot: 0, tilt: [-0.01, 0.014] },
+    pin: [2, -96],
+    bunkers: [
+      { x: -15, z: -92, rx: 4.5, rz: 8, rot: 0.2 },
+      { x: 17, z: -98, rx: 4.5, rz: 8, rot: 0.15 },
+      { x: 1, z: -111, rx: 9, rz: 3.5, rot: 0.05 },
+      { x: 13, z: -78, rx: 4.5, rz: 3, rot: -0.5 },
+    ],
+    water: [],
+    bounds: [-55, 58, -150, 22],
+  },
+  {
+    name: 'Çifte Göl',
+    par: 5,
+    seed: 119,
+    relief: 1.5,
+    line: [[0, -55, 14], [-18, -150, 18], [-4, -235, 18], [30, -315, 18], [34, -372, 15]],
+    green: { x: 12, z: -434, rx: 15, rz: 12, rot: 0.3, tilt: [0.012, 0.016] },
+    pin: [10, -437],
+    bunkers: [
+      { x: -42, z: -205, rx: 6, rz: 9, rot: -0.1 },
+      { x: 57, z: -332, rx: 6, rz: 9, rot: -0.1 },
+      { x: 31, z: -428, rx: 4, rz: 7, rot: 0.2 },
+      { x: 5, z: -453, rx: 8, rz: 3.4, rot: 0.1 },
+    ],
+    water: [
+      { x: 29, z: -178, rx: 17, rz: 27, rot: 0.1 },
+      { x: -13, z: -370, rx: 22, rz: 34, rot: 0.15 },
+    ],
+    bounds: [-85, 100, -490, 22],
+  },
+  {
+    // Güvenli yol gölün solundan dolanır; gölü aşan tam vuruş green'e yetişir.
+    name: 'Kestirme',
+    par: 4,
+    seed: 134,
+    relief: 1.1,
+    line: [[0, -50, 13], [-32, -130, 17], [-40, -200, 18], [-34, -238, 16], [20, -228, 22]],
+    green: { x: 28, z: -256, rx: 15, rz: 12, rot: -0.4, tilt: [-0.012, 0.014] },
+    pin: [29, -258],
+    bunkers: [
+      { x: -8, z: -204, rx: 7, rz: 5, rot: 0.2 },
+      { x: -50, z: -264, rx: 8, rz: 4, rot: 0.3 },
+      { x: 52, z: -222, rx: 5, rz: 9, rot: 0.2 },
+      { x: 23, z: -275, rx: 8, rz: 3.4, rot: -0.3 },
+    ],
+    water: [{ x: 21, z: -143, rx: 23, rz: 49, rot: 0.04 }],
+    bounds: [-90, 92, -315, 22],
   },
 ];
 
@@ -125,8 +239,8 @@ export class Course {
       };
     });
     this.teeH = this.#base(0, 0) + 0.7;
-    this.greenH = this.#base(h.green.x, h.green.z) + 0.5;
     for (const w of h.water) w.level = this.#waterLevel(w);
+    this.greenH = h.island ? h.water[0].level + 1.1 : this.#base(h.green.x, h.green.z) + 0.5;
     this.trees = this.#plantTrees(rnd);
     this.#indexTrees();
     this.pin = { x: h.pin[0], z: h.pin[1] };
@@ -136,6 +250,7 @@ export class Course {
   #base(x, z) {
     let y = 0;
     for (const w of this.waves) y += Math.sin(x * w.kx + z * w.kz + w.ph) * w.amp;
+    if (this.hole.rise) y += this.hole.rise * smooth(10, -this.hole.green.z, -z);
     // Oyun koridorunun iki yanı hafifçe yükselir.
     const side = Math.min(sdLine(x, z, this.hole.line), sdEllipse(x, z, this.hole.green), sdTee(x, z));
     return y + smooth(12, 85, side) * 7 * this.hole.relief;
@@ -159,22 +274,34 @@ export class Course {
     for (const b of this.hole.bunkers) d = Math.min(d, sdEllipse(x, z, b));
     return d + wobble(x * 2.2, z * 2.2, 2.2) * 0.5;
   }
+  #sdPond(x, z, w) {
+    const d = sdEllipse(x, z, w) + wobble(x * 0.7, z * 0.7, 0.4) * 1.4;
+    return this.hole.island ? Math.max(d, ISLAND - this.sdGreen(x, z)) : d;
+  }
   sdWater(x, z) {
     let d = Infinity;
-    for (const w of this.hole.water) d = Math.min(d, sdEllipse(x, z, w));
-    return d + wobble(x * 0.7, z * 0.7, 0.4) * 1.4;
+    for (const w of this.hole.water) d = Math.min(d, this.#sdPond(x, z, w));
+    return d;
+  }
+  // En yakın gölün su seviyesi.
+  waterLevelAt(x, z) {
+    let best = Infinity, level = -Infinity;
+    for (const w of this.hole.water) {
+      const d = this.#sdPond(x, z, w);
+      if (d < best) { best = d; level = w.level; }
+    }
+    return level;
   }
 
   heightAt(x, z) {
     const g = this.hole.green;
     let y = this.#base(x, z);
 
-    if (this.hole.water.length) {
-      const d = this.sdWater(x, z);
+    for (const w of this.hole.water) {
+      const d = this.#sdPond(x, z, w);
       if (d < 16) {
-        const level = this.hole.water[0].level;
-        y = mix(level + 0.45, y, smooth(1, 16, d));
-        y = mix(level - 1.8, y, smooth(-5, 1.5, d));
+        y = mix(w.level + 0.45, y, smooth(1, 16, d));
+        y = mix(w.level - 1.8, y, smooth(-5, 1.5, d));
       }
     }
 
@@ -186,7 +313,8 @@ export class Course {
       const lx = x - g.x, lz = z - g.z;
       const top = this.greenH + (lx * g.tilt[0] + lz * g.tilt[1]) * 0.75
         + Math.sin(lx * 0.31 + this.hole.seed) * Math.sin(lz * 0.27 + 1) * 0.06;
-      y = mix(top, y, smooth(1.5, 18, dg));
+      // Adada yamaç kısa sürer, yoksa green'in eteği suyun üstüne çıkar.
+      y = mix(top, y, this.hole.island ? smooth(0.8, ISLAND + 1, dg) : smooth(1.5, 18, dg));
     }
 
     const db = this.sdBunker(x, z);
@@ -243,17 +371,18 @@ export class Course {
     const [x0, x1, z0, z1] = this.hole.bounds;
     const trees = [];
     const cell = 8.5;
+    const { woods = 1, gap = 9 } = this.hole;
     for (let gz = z0 - OUT_MARGIN + 8; gz < z1 + OUT_MARGIN - 8; gz += cell) {
       for (let gx = x0 - OUT_MARGIN + 8; gx < x1 + OUT_MARGIN - 8; gx += cell) {
         const x = gx + rnd() * cell, z = gz + rnd() * cell;
         const roll = rnd(), size = rnd(), kind = rnd(), turn = rnd();
         const corridor = Math.min(this.sdFairway(x, z), this.sdGreen(x, z) - 4, sdTee(x, z) - 3);
-        if (corridor < 9) continue;
+        if (corridor < gap) continue;
         if (this.sdBunker(x, z) < 4 || this.sdWater(x, z) < 4) continue;
         // Tee'nin arkasında kamera durur; önünde de vuruş koridoru açık kalır.
         if (Math.abs(x) < 13 + Math.max(0, z) * 0.6 && z > -60 && z < 55) continue;
         const clump = Math.sin(x * 0.06 + this.hole.seed) + Math.sin(z * 0.045 + x * 0.02);
-        const density = clamp(0.2 + clump * 0.18 + smooth(9, 60, corridor) * 0.3, 0.03, 0.62);
+        const density = clamp((0.2 + clump * 0.18 + smooth(9, 60, corridor) * 0.3) * woods, 0.03, 0.62 * woods);
         if (roll > density) continue;
         const pine = kind < 0.55 + Math.sin(z * 0.02 + this.hole.seed) * 0.25;
         const h = pine ? 8 + size * 7 : 6 + size * 4.5;
