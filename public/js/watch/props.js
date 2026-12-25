@@ -44,9 +44,15 @@ export function buildTrees(course, ground, lite) {
       '#include <clipping_planes_fragment>\n{ float fade = smoothstep(2.5, 6., length(vViewPosition)); if (fract(dot(floor(gl_FragCoord.xy), vec2(.7549, .5698))) > fade) discard; }');
   };
   const o = new THREE.Object3D(), c = new THREE.Color();
-  for (const pine of [true, false]) {
-    const list = course.trees.filter((t) => t.pine === pine);
-    const mesh = new THREE.InstancedMesh(pine ? pineGeo() : roundGeo(lite), mat, list.length);
+  // Bölge bölge kümelenir ki kameranın ve gölgenin görmediği ağaçlar hiç çizilmesin.
+  const CELL = 100, geos = { true: pineGeo(), false: roundGeo(lite) }, clumps = new Map();
+  for (const t of course.trees) {
+    const key = `${t.pine}:${Math.floor(t.x / CELL)}:${Math.floor(t.z / CELL)}`;
+    if (!clumps.has(key)) clumps.set(key, []);
+    clumps.get(key).push(t);
+  }
+  for (const list of clumps.values()) {
+    const mesh = new THREE.InstancedMesh(geos[list[0].pine], mat, list.length);
     list.forEach((t, i) => {
       o.position.set(t.x, ground(t.x, t.z) - 0.1, t.z);
       o.rotation.y = t.turn;
@@ -58,6 +64,7 @@ export function buildTrees(course, ground, lite) {
     });
     mesh.castShadow = true;
     mesh.receiveShadow = !lite;
+    mesh.renderOrder = -1; // Önce ağaçlar: arkalarındaki zemin deseni hesaplanmaz
     group.add(mesh);
   }
   return group;

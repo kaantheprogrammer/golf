@@ -16,17 +16,33 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const dirOf = (a) => V(Math.sin(a), 0, -Math.cos(a));
 const INTRO = 5.2;
 const DOTS = 26;
+// Kare hızı ihtiyaca göre değişir; boşta tam hız ekran kartını ve fanları boşuna yorar.
+const FPS = { action: 60, tour: 30, wait: 20 };
+const FPS_SOFT = { action: 12, tour: 3, wait: 3 }; // Ekran kartı yoksa çizimi işlemci yapar
+const SLEEP = 180e3; // Bu kadar süre hiçbir şey olmazsa çizim durur, son kare ekranda kalır
+const MAX_PIXELS = 2.1e6; // Yaklaşık 1920x1080; 4K ekranda dört kat piksel çizilmez
+
+// Tarayıcı ekran kartını kullanamıyorsa WebGL yazılımla, yani işlemciyle çalışır.
+function isSoftware() {
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const name = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|software|basic render/i.test(name);
+}
 
 export class Stage {
   constructor(canvas, { onShotEnd, onLive }) {
     this.onShotEnd = onShotEnd;
     this.onLive = onLive;
-    this.lite = matchMedia('(pointer: coarse)').matches;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite ? 1.5 : 2));
+    this.soft = isSoftware();
+    this.lite = this.soft || matchMedia('(pointer: coarse)').matches;
+    this.fps = this.soft ? FPS_SOFT : FPS;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.soft });
+    this.quality = this.soft ? 0.5 : 1; // Çözünürlük çarpanı; yavaş cihazda düşer
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.12;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !this.soft;
+    this.renderer.shadowMap.autoUpdate = false; // Ne zaman yenileneceğine #shadows karar verir
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
@@ -37,7 +53,7 @@ export class Stage {
 
     this.scene.add(new THREE.HemisphereLight('#d7ecff', '#6d7f45', 1.7));
     this.sun = new THREE.DirectionalLight('#ffeccb', 3.1);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this.soft;
     this.sun.shadow.mapSize.setScalar(this.lite ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 220 });
     this.sun.shadow.bias = -0.0006;
@@ -49,7 +65,7 @@ export class Stage {
     this.flag = new Flag();
     this.golfer = new Golfer();
     this.golfer.group.visible = false;
-    this.tufts = new Tufts(this.lite ? 1300 : 3600);
+    this.tufts = new Tufts(this.soft ? 300 : this.lite ? 1300 : 3600);
     this.scene.add(this.flag.group, this.golfer.group, this.tufts.mesh);
 
     this.ballGeo = new THREE.SphereGeometry(1, 20, 14);
@@ -77,13 +93,58 @@ export class Stage {
     this.clock = performance.now();
     this.time = 0;
     this.introLeft = 0;
-    addEventListener('resize', () => this.resize());
+    this.busyUntil = 0;
+    this.wokeAt = this.clock;
+    addEventListener('resize', () => { this.resize(); this.wake(); });
+    for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, () => this.wake(), { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     this.resize();
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.#schedule();
+  }
+
+  // --- Kare zamanlaması ---
+
+  // Bir şey oldu: uyuyorsa çizimi başlatır. busy: bu kadar ms boyunca tam hız gerekir.
+  wake(busy = 0) {
+    this.wokeAt = performance.now();
+    if (busy) {
+      this.busyUntil = Math.max(this.busyUntil, this.wokeAt + busy);
+      clearTimeout(this.timer); // Düşük hızdaki uzun bekleyişi kes
+      this.timer = null;
+    }
+    if (!this.timer && !this.queued) this.#schedule(0);
+  }
+
+  #rate(now) {
+    if ((this.shot && !this.shot.ended) || this.introLeft > 0 || this.moving || now < this.busyUntil) return this.fps.action;
+    return this.state?.phase === 'play' || this.state?.phase === 'flight' ? this.fps.wait : this.fps.tour;
+  }
+
+  #schedule(delay) {
+    const now = performance.now();
+    this.target = this.#rate(now);
+    if (delay === undefined) {
+      if (this.target !== this.fps.action && now - this.wokeAt > SLEEP) { this.timer = null; return; }
+      // Tam hızda zamanlayıcı kare kaçırtabilir, yalnızca ekran yenilemesi izlenir.
+      // Düşük hızda requestAnimationFrame'in kendi bekleme payı düşülür.
+      delay = this.target === FPS.action ? 0 : 1000 / this.target - (now - this.clock) - 9;
+    }
+    const next = () => {
+      this.timer = null;
+      this.queued = true;
+      requestAnimationFrame(() => {
+        this.queued = false;
+        // 120/144 Hz ekranlarda ara kareler atlanır.
+        if (performance.now() - this.clock > 750 / this.target) this.frame();
+        this.#schedule();
+      });
+    };
+    if (delay > 2) this.timer = setTimeout(next, delay); else next();
   }
 
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, this.lite ? 1.5 : 2);
+    this.renderer.setPixelRatio(Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * this.quality);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.fov = w > h ? 48 : 64;
@@ -98,7 +159,7 @@ export class Stage {
     this.course = new Course(i);
     if (this.world) {
       this.scene.remove(this.world);
-      this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+      this.world.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); if (o.isInstancedMesh) o.dispose(); });
     }
     this.terrain = buildTerrain(this.course, this.lite);
     this.ground = this.terrain.heightOnMesh;
@@ -137,6 +198,7 @@ export class Stage {
   setState(s) {
     const prev = this.state;
     this.state = s;
+    this.wake(600);
     const newHole = this.hole !== s.hole;
     this.loadHole(s.hole);
     if (s.phase === 'play' && (newHole || prev?.phase === 'lobby' || prev?.phase === 'gameEnd')) this.introLeft = INTRO;
@@ -184,6 +246,7 @@ export class Stage {
 
   setAim(a) {
     if (!this.origin || this.state.phase !== 'play') return;
+    this.wake(600);
     this.aim = a;
     const c = this.state.ctx, d = dirOf(a), o = this.origin;
     this.golfer.group.position.set(o.x, this.ground(o.x, o.z), o.z);
@@ -224,6 +287,8 @@ export class Stage {
   #sizeDots = () => {};
 
   setPose(a, w) {
+    // Telefon elde dururken de küçük titreşimler gelir; yalnızca gerçek hareket tam hız ister.
+    this.wake(Math.abs(a - this.pose.target) > 0.4 ? 500 : 0);
     this.pose.target = a;
     this.pose.face = w;
     if (this.introLeft > 0) this.introLeft = 0;
@@ -231,6 +296,7 @@ export class Stage {
 
   playShot(s) {
     if (!this.course || !this.balls.has(s.player)) return;
+    this.wake(600);
     const pts = [];
     for (let i = 0; i < s.path.length; i += 3) pts.push(V(s.path[i], s.path[i + 1], s.path[i + 2]));
     // Yörünge analitik zemine göre; çizilen üçgenlerle aradaki farkı yere yakınken kapat.
@@ -263,7 +329,7 @@ export class Stage {
   // --- Kare döngüsü ---
 
   frame() {
-    const now = performance.now(), dt = Math.min(0.1, (now - this.clock) / 1000);
+    const now = performance.now(), raw = (now - this.clock) / 1000, dt = Math.min(0.25, raw);
     this.clock = now;
     this.time += dt;
     if (!this.course) return;
@@ -291,19 +357,31 @@ export class Stage {
     this.sky.material.uniforms.time.value = this.time;
     this.terrain.update(this.time);
     this.flag.update(this.time, this.camera);
+    this.#shadows();
     this.renderer.render(this.scene, this.camera);
-    this.#adapt(dt);
+    this.#adapt(raw);
   }
 
-  // Yavaş cihazda önce çözünürlük, sonra gölge düşer.
-  #adapt(dt) {
-    if (document.hidden || dt >= 0.1) return;
-    this.load = (this.load ?? 0.016) * 0.985 + dt * 0.015;
-    if (this.load < 0.027 || this.time - (this.adapted ?? 3) < 4) return;
+  // Gölge haritası bütün ağaçları yeniden çizer. Hareket yokken seyrek yenilemek yeter.
+  #shadows() {
+    const { x, z } = this.sun.target.position, moved = x !== this.shadowX || z !== this.shadowZ;
+    this.shadowAge = (this.shadowAge ?? 0) + 1;
+    if (this.shadowAge < (this.target === this.fps.action ? 2 : moved ? 1 : 6)) return;
+    this.shadowX = x;
+    this.shadowZ = z;
+    this.shadowAge = 0;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  // Hedeflenen kare hızı tutmuyorsa önce çözünürlük, sonra gölge, sonra yine çözünürlük düşer.
+  #adapt(raw) {
+    if (document.hidden || raw > 1) return;
+    const late = raw * this.target;
+    this.late = (this.late ?? 1) * 0.96 + Math.min(late, 5) * 0.04;
+    if (this.late < 1.6 || this.time - (this.adapted ?? 1) < 3) return;
     this.adapted = this.time;
-    this.load = 0.016;
-    const r = this.renderer.getPixelRatio();
-    if (r > 0.8) this.renderer.setPixelRatio(Math.max(0.8, r * 0.78));
+    this.late = 1;
+    if (this.quality > 0.75 || (!this.sun.castShadow && this.quality > 0.4)) { this.quality *= 0.8; this.resize(); }
     else this.sun.castShadow = false;
   }
 
@@ -402,6 +480,8 @@ export class Stage {
     want.y = Math.max(want.y, min);
     // Çok uzaktaki yeni konuma süzülmek yerine kes.
     if (!this.shot && this.camPos.distanceTo(want) > 45) { this.camPos.copy(want); this.camLook.copy(look); }
+    // Kamera yerine oturana kadar tam hız; lobi ve delik sonu turu sürekli ama yavaştır.
+    this.moving = ph === 'play' && this.camPos.distanceTo(want) > 0.05;
     const k = 1 - Math.exp(-dt * ease);
     this.camPos.lerp(want, k);
     this.camLook.lerp(look, Math.min(1, k * 1.5));

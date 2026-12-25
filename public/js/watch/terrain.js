@@ -46,7 +46,7 @@ const SURFACE = /* glsl */`
 {
   vec2 p = vGround.xz;
   float near = 1. - smoothstep(12., 70., distance(vGround, cameraPosition));
-  float n1 = noise(p*.09), n2 = noise(p*.55), n3 = noise(p*7.) * near;
+  float n1 = noise(p*.09), n2 = noise(p*.55), n3 = near > 0. ? noise(p*7.) * near : 0.;
   float aa = fwidth(p.x) + fwidth(p.y) + .05;
   #define IN(d) (1. - smoothstep(-aa, aa, d))
 
@@ -72,10 +72,12 @@ const SURFACE = /* glsl */`
   c = mix(c, green*(.97+n2*.05), IN(dg));
 
   float db = dBunk(p);
-  vec3 sand = vec3(.82,.70,.46) * (.93 + noise(p*3.)*.05 + sin((p.x+noise(p)*2.)*9.)*.02*near);
-  sand *= mix(.72, 1., smoothstep(0., -.9, db));
-  c = mix(c, c*.72, IN(db - .35));
-  c = mix(c, sand, IN(db));
+  if (db < .35 + aa) {
+    vec3 sand = vec3(.82,.70,.46) * (.93 + noise(p*3.)*.05 + sin((p.x+noise(p)*2.)*9.)*.02*near);
+    sand *= mix(.72, 1., smoothstep(0., -.9, db));
+    c = mix(c, c*.72, IN(db - .35));
+    c = mix(c, sand, IN(db));
+  }
 
   float dw = dWater(p);
   c = mix(c, vec3(.36,.33,.17), IN(dw - .3)*.8);
@@ -227,7 +229,7 @@ export function buildSky() {
         #include <colorspace_fragment>
       }`,
   }));
-  m.renderOrder = -10;
+  m.renderOrder = 10; // Zemin ve ağaçlardan sonra: arkada kalan gökyüzü boşuna hesaplanmaz
   m.frustumCulled = false;
   return m;
 }

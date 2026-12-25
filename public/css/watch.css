@@ -58,6 +58,7 @@ html, body { height: 100%; overflow: hidden; }
 .scan img { width: min(15em, 34vh); height: auto; aspect-ratio: 1; }
 .scan ol { padding-left: 1.3em; display: grid; gap: .8em; font-size: 1.08em; max-width: 24ch; }
 .scan li::marker { font-weight: 800; }
+#softNote { margin-bottom: 1em; padding: .7em .9em; border-radius: var(--r); background: #fff0c2; max-width: 38em; }
 .alt { border-top: 1px solid var(--line); padding-top: 1em; color: var(--soft); }
 .alt b { color: var(--ink); user-select: all; }
 .codeword { font-size: 1.5em; letter-spacing: .12em; font-weight: 800; vertical-align: -.08em; }

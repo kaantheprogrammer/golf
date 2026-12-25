@@ -23,6 +23,7 @@ try {
   banner('Bu tarayıcıda WebGL açılamadı. Chrome ile dene ya da donanım hızlandırmayı aç.');
   throw err;
 }
+$('softNote').hidden = !stage.soft;
 const map = new HoleMap($('map'));
 
 function banner(text, link) {
@@ -193,7 +194,8 @@ function renderCard() {
   $('cardNext').hidden = !view?.hostKey;
 }
 
-// Harita ve uçuş göstergesi saniyede 12 kez yenilenir.
+// Harita ve uçuş göstergesi en çok saniyede 12 kez, yalnızca değişince yenilenir.
+let mapKey = '';
 setInterval(() => {
   if (!state || $('hud').hidden) return;
   const c = state.phase === 'play' ? state.ctx : null, cur = current();
@@ -203,7 +205,9 @@ setInterval(() => {
     if ((p.done && !isContest(state.mode)) || !p.ball || (p.strokes === 0 && p !== cur)) continue;
     balls.push(live && p === cur ? { x: live.pos.x, z: live.pos.z, color: p.color } : { ...p.ball, color: p.color });
   }
-  map.draw({ balls, aim: c && cur ? { x: cur.ball.x, z: cur.ball.z, a: aim, reach: Math.min(c.reach, c.dist) } : null });
+  const view = { balls, aim: c && cur ? { x: cur.ball.x, z: cur.ball.z, a: aim, reach: Math.min(c.reach, c.dist) } : null };
+  const key = `${state.hole}${JSON.stringify(view)}`;
+  if (key !== mapKey) { mapKey = key; map.draw(view); }
 }, 80);
 
 $('start').onclick = () => { sound.unlock(); link.send({ t: 'start' }); };

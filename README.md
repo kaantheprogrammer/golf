@@ -45,6 +45,12 @@ Yeni delik eklemek için `public/shared/course.js` içindeki `HOLES` listesine b
 
 Oyun türleri `public/shared/modes.js`, karakter listesi `public/shared/characters.js` içindedir. Bir karakterin görünüşünü değiştirince seçim ekranındaki portreleri `node tools/portraits.mjs` ile yeniden üret (Chrome gerekir).
 
+## Bilgisayarı yormaması için
+
+Büyük ekran kare hızını ihtiyaca göre ayarlar: top uçarken ve salınımda 60, lobide 30, oyuncu beklerken 20. Üç dakika hiçbir şey olmazsa çizim durur, ilk harekette sürer. Yavaş cihazda önce çözünürlük, sonra gölgeler düşer. Değerler `public/js/watch/stage.js` başındadır.
+
+Lobide "Tarayıcın ekran kartını kullanmıyor" uyarısı çıkıyorsa çizimi işlemci yapıyordur; tarayıcı ayarlarından donanım hızlandırmayı aç.
+
 ## İnternete açmak
 
 Render'ın ücretsiz planı için `render.yaml` hazır:
